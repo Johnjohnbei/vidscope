@@ -56,6 +56,9 @@ _GOOD_INFO: dict = {
 }
 
 
+_YDL_CLS = "vidscope.adapters.ytdlp.ytdlp_stats_probe.yt_dlp.YoutubeDL"
+
+
 def _make_probe() -> YtdlpStatsProbe:
     return YtdlpStatsProbe(cookies_file=None)
 
@@ -69,7 +72,7 @@ class TestProbeStats:
         mock_ydl.__exit__ = MagicMock(return_value=False)
         mock_ydl.extract_info.return_value = _GOOD_INFO
 
-        with patch("vidscope.adapters.ytdlp.ytdlp_stats_probe.yt_dlp.YoutubeDL", return_value=mock_ydl):
+        with patch(_YDL_CLS, return_value=mock_ydl):
             result = probe.probe_stats("https://example.com/video")
 
         assert result is not None
@@ -88,7 +91,7 @@ class TestProbeStats:
         mock_ydl.__exit__ = MagicMock(return_value=False)
         mock_ydl.extract_info.return_value = _GOOD_INFO
 
-        with patch("vidscope.adapters.ytdlp.ytdlp_stats_probe.yt_dlp.YoutubeDL", return_value=mock_ydl):
+        with patch(_YDL_CLS, return_value=mock_ydl):
             result = probe.probe_stats("https://example.com/video")
 
         assert result is not None
@@ -103,7 +106,7 @@ class TestProbeStats:
         mock_ydl.__exit__ = MagicMock(return_value=False)
         mock_ydl.extract_info.return_value = _GOOD_INFO
 
-        with patch("vidscope.adapters.ytdlp.ytdlp_stats_probe.yt_dlp.YoutubeDL", return_value=mock_ydl):
+        with patch(_YDL_CLS, return_value=mock_ydl):
             result = probe.probe_stats("https://example.com/video")
 
         assert result is not None
@@ -123,7 +126,7 @@ class TestProbeStats:
             "save_count": None,
         }
 
-        with patch("vidscope.adapters.ytdlp.ytdlp_stats_probe.yt_dlp.YoutubeDL", return_value=mock_ydl):
+        with patch(_YDL_CLS, return_value=mock_ydl):
             result = probe.probe_stats("https://example.com/video")
 
         assert result is not None
@@ -145,7 +148,7 @@ class TestProbeStats:
             "repost_count": True,  # bool — excluded
         }
 
-        with patch("vidscope.adapters.ytdlp.ytdlp_stats_probe.yt_dlp.YoutubeDL", return_value=mock_ydl):
+        with patch(_YDL_CLS, return_value=mock_ydl):
             result = probe.probe_stats("https://example.com/video")
 
         assert result is not None
@@ -161,7 +164,7 @@ class TestProbeStats:
         mock_ydl.__exit__ = MagicMock(return_value=False)
         mock_ydl.extract_info.side_effect = RuntimeError("network failure")
 
-        with patch("vidscope.adapters.ytdlp.ytdlp_stats_probe.yt_dlp.YoutubeDL", return_value=mock_ydl):
+        with patch(_YDL_CLS, return_value=mock_ydl):
             result = probe.probe_stats("https://example.com/video")
 
         assert result is None
@@ -174,7 +177,7 @@ class TestProbeStats:
         mock_ydl.__exit__ = MagicMock(return_value=False)
         mock_ydl.extract_info.return_value = None
 
-        with patch("vidscope.adapters.ytdlp.ytdlp_stats_probe.yt_dlp.YoutubeDL", return_value=mock_ydl):
+        with patch(_YDL_CLS, return_value=mock_ydl):
             result = probe.probe_stats("https://example.com/video")
 
         assert result is None
@@ -202,7 +205,7 @@ class TestProbeStats:
             mock.extract_info.return_value = _GOOD_INFO
             return mock
 
-        with patch("vidscope.adapters.ytdlp.ytdlp_stats_probe.yt_dlp.YoutubeDL", side_effect=fake_ydl_cls):
+        with patch(_YDL_CLS, side_effect=fake_ydl_cls):
             probe.probe_stats("https://example.com/video")
 
         assert "cookiefile" in captured_options
@@ -220,7 +223,7 @@ class TestProbeStats:
             "share_count": 999,  # must be ignored
         }
 
-        with patch("vidscope.adapters.ytdlp.ytdlp_stats_probe.yt_dlp.YoutubeDL", return_value=mock_ydl):
+        with patch(_YDL_CLS, return_value=mock_ydl):
             result = probe.probe_stats("https://example.com/video")
 
         assert result is not None

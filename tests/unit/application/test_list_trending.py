@@ -68,7 +68,7 @@ def _make_uow_factory(
         def __exit__(self, *_: object) -> None:
             return None
 
-    return lambda: _FakeUoW()
+    return _FakeUoW
 
 
 def _make_video(vid: int, platform: Platform = Platform.YOUTUBE) -> Video:

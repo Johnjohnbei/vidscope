@@ -34,7 +34,9 @@ from vidscope.cli._support import (
 )
 from vidscope.ports import ProbeStatus
 
-_SUPPORTED_BROWSERS = ("chrome", "chromium", "firefox", "brave", "edge", "opera", "vivaldi", "safari")
+_SUPPORTED_BROWSERS = (
+    "chrome", "chromium", "firefox", "brave", "edge", "opera", "vivaldi", "safari",
+)
 
 __all__ = ["cookies_app"]
 
@@ -228,7 +230,6 @@ def login(
     Requires: uv sync --extra auth
     """
     from vidscope.adapters.auth import capture_platform_cookies  # noqa: PLC0415
-
     from vidscope.adapters.auth.playwright_login import (  # noqa: PLC0415
         SUPPORTED_PLATFORMS,
     )
@@ -296,7 +297,7 @@ def from_browser(
 
     Run ``vidscope cookies test`` afterwards to verify the cookies work.
     """
-    import yt_dlp
+    import yt_dlp  # noqa: PLC0415
 
     browser_lower = browser.lower()
     if browser_lower not in _SUPPORTED_BROWSERS:
@@ -312,7 +313,7 @@ def from_browser(
     console.print(f"Extracting cookies from [bold]{browser_spec}[/bold]...")
 
     try:
-        options: dict = {
+        options: dict[str, object] = {
             "cookiesfrombrowser": (browser_lower, profile, None, None),
             "cookiefile": str(canonical_path),
             "quiet": True,

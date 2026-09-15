@@ -8,7 +8,7 @@ It exposes both a **CLI** (`vidscope add <url>`, `vidscope search <query>`) and 
 
 ## Status
 
-✅ **All 11 planned milestones complete.** 1292 unit tests passing, 84 source files mypy strict-clean, 11 import-linter contracts enforcing the hexagonal architecture.
+✅ **All 11 planned milestones complete.** 1704 tests passing (1701 unit, 3 architecture), 145 source files mypy strict-clean (measured 2026-09-15), 11 import-linter contracts enforcing the hexagonal architecture.
 
 ## What you get
 
@@ -92,7 +92,7 @@ VidScope uses a **strict hexagonal architecture** enforced by [import-linter](ht
 
 - `vidscope.domain` — entities, value objects, typed errors. **Zero project imports, zero third-party runtime deps** (stdlib + typing only).
 - `vidscope.ports` — Protocol interfaces. Imports only `domain`.
-- `vidscope.adapters.*` — concrete implementations (sqlite, ytdlp, whisper, ffmpeg, heuristic, fs, llm). Each adapter is isolated; **adapters never import each other**.
+- `vidscope.adapters.*` — concrete implementations (sqlite, fs, ytdlp, instaloader, whisper, ffmpeg, heuristic, llm, export, config, text, vision, auth), plus the `composite.py` module (downloader routing and fallback). Adapters are meant to stay isolated from each other; import-linter enforces only part of it: sqlite and fs never import each other, and llm, export and config are each barred from a listed subset of the other adapters (see `.importlinter`).
 - `vidscope.pipeline` — stages and PipelineRunner. Imports `domain` + `ports`. **Never imports a concrete adapter.**
 - `vidscope.application` — use cases. Imports `domain` + `ports` + `pipeline`. Never touches I/O directly.
 - `vidscope.cli` and `vidscope.mcp` — thin dispatch to use cases.
@@ -106,7 +106,7 @@ The 11 contracts are enforced via `python -m uv run lint-imports` and run on eve
 - **Package manager**: uv
 - **CLI**: Typer
 - **DB**: SQLite + FTS5 (via SQLAlchemy)
-- **Download**: yt-dlp
+- **Download**: yt-dlp, and instaloader first for Instagram posts
 - **Transcription**: faster-whisper
 - **Frames**: ffmpeg
 - **HTTP** (LLM adapters): httpx
@@ -131,8 +131,8 @@ VidScope ships with two zero-cost defaults and five LLM providers. Switch via `V
 | `groq` | free tier | `VIDSCOPE_GROQ_API_KEY` | `llama-3.1-8b-instant` |
 | `nvidia` | free tier | `VIDSCOPE_NVIDIA_API_KEY` | `meta/llama-3.1-8b-instruct` |
 | `openrouter` | free tier | `VIDSCOPE_OPENROUTER_API_KEY` | `meta-llama/llama-3.3-70b-instruct:free` |
-| `openai` | starter credits | `VIDSCOPE_OPENAI_API_KEY` | `gpt-4o-mini` |
-| `anthropic` | starter credits | `VIDSCOPE_ANTHROPIC_API_KEY` | `claude-haiku-4-5` |
+| `openai` | paid (starter credits) | `VIDSCOPE_OPENAI_API_KEY` | `gpt-4o-mini` |
+| `anthropic` | paid | `VIDSCOPE_ANTHROPIC_API_KEY` | `claude-haiku-4-5` |
 
 Each provider lives in `src/vidscope/adapters/llm/<name>.py` behind the `llm-never-imports-other-adapters` import-linter contract — adding a new one is one file + one factory + one test file. Full guide in [docs/analyzers.md](docs/analyzers.md).
 
@@ -153,7 +153,7 @@ Every change must pass four gates:
 ```bash
 python -m uv run ruff check .                         # lint
 python -m uv run mypy src                             # type check (strict mode)
-python -m uv run pytest -q                            # 1292 unit tests
+python -m uv run pytest -q                            # 1704 tests: 1701 unit + 3 architecture (2026-09-15)
 python -m uv run lint-imports                         # 11 architecture contracts
 ```
 
@@ -166,9 +166,10 @@ bash scripts/verify-m003.sh        # 9 steps — watchlist + refresh
 bash scripts/verify-m004.sh        # 9 steps — 5 LLM analyzers via stub HTTP
 bash scripts/verify-m005.sh        # 10 steps — cookies UX with stub yt_dlp
 bash scripts/verify-m011.sh        # 10 steps — review, tags, collections, export
+# plus 6 slice scripts: verify-s01.sh to verify-s05.sh, verify-s07.sh
 ```
 
-All six exit 0 (stub-network mode; pass `--skip-integration` to bypass live checks). The verify scripts use stubbed networks for reproducibility — manual live validation against real providers is documented in each milestone's UAT.
+All twelve exit 0 (stub-network mode, measured 2026-09-15; pass `--skip-integration` to bypass live checks). The verify scripts use stubbed networks for reproducibility — manual live validation against real providers is documented in each milestone's UAT.
 
 ## Installation
 
@@ -204,10 +205,10 @@ src/vidscope/
   mcp/              # MCP server exposing 9 tools
   infrastructure/   # composition root + config + analyzer registry
 docs/               # user-facing documentation
-scripts/            # verify-mNNN.sh + utility scripts
+scripts/            # verify-mNNN.sh (milestones), verify-sNN.sh (slices) + utility scripts
 tests/
-  unit/             # 618 unit tests, sandboxed via tmp_path
-  integration/      # 5 integration tests (live ingest + MCP subprocess)
+  unit/             # unit tests, sandboxed via tmp_path
+  integration/      # 9 integration tests (live ingest, MCP subprocess, visual pipeline)
   architecture/     # import-linter assertion test
 .gsd/               # GSD project artifacts (decisions, requirements, milestones)
 ```

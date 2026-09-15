@@ -115,10 +115,7 @@ class SearchLibraryUseCase:
                 return SearchLibraryResult(query=query, hits=tuple(fts_hits))
 
             # Pure facet path (no FTS query or remaining candidate sets)
-            if candidate_sets:
-                intersection = set.intersection(*candidate_sets)
-            else:
-                intersection = set()
+            intersection = set.intersection(*candidate_sets) if candidate_sets else set()
 
             if music_track is not None:
                 # music_track is not yet a DB column (schema migration pending).

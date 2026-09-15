@@ -109,7 +109,10 @@ def main(argv: list[str], *, container: Any = None) -> int:
                         continue
                     saved = uow.creators.upsert(creator)
                     if saved.id is None:
-                        print(f"  ERROR creator upsert returned no id for video {video_id} — skipping")
+                        print(
+                            f"  ERROR creator upsert returned no id for video {video_id}"
+                            " — skipping"
+                        )
                         continue
                     uow.videos.upsert_by_platform_id(video, creator=saved)
             except Exception as exc:

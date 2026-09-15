@@ -193,6 +193,9 @@ def test_trending_filters_forwarded(monkeypatch: pytest.MonkeyPatch) -> None:
 
     res = runner.invoke(
         app,
-        ["trending", "--since", "7d", "--platform", "youtube", "--min-velocity", "100", "--limit", "5"],
+        [
+            "trending", "--since", "7d", "--platform", "youtube",
+            "--min-velocity", "100", "--limit", "5",
+        ],
     )
     assert res.exit_code == 0

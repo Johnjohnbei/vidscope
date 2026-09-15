@@ -37,15 +37,22 @@ Design notes
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, Final
 
 import yt_dlp
 from yt_dlp.utils import DownloadError, ExtractorError
 
-import re
-
-from vidscope.domain import CookieAuthError, IngestError, MediaType, Mention, Platform, PlatformId, VideoId
+from vidscope.domain import (
+    CookieAuthError,
+    IngestError,
+    MediaType,
+    Mention,
+    Platform,
+    PlatformId,
+    VideoId,
+)
 from vidscope.ports import ChannelEntry, CreatorInfo, IngestOutcome, ProbeResult, ProbeStatus
 
 __all__ = ["YtdlpDownloader"]

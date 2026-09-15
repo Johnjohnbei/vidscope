@@ -15,7 +15,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Connection
 
 from vidscope.adapters.sqlite.schema import videos as videos_table
-from vidscope.domain import CreatorId, MediaType, Platform, PlatformId, Video, VideoId
+from vidscope.domain import Creator, CreatorId, MediaType, Platform, PlatformId, Video, VideoId
 from vidscope.domain.errors import StorageError
 
 __all__ = ["VideoRepositorySQLite"]
@@ -50,7 +50,7 @@ class VideoRepositorySQLite:
             )
         return self.get(VideoId(int(inserted_id[0]))) or video
 
-    def upsert_by_platform_id(self, video: Video, creator: "Any" = None) -> Video:
+    def upsert_by_platform_id(self, video: Video, creator: Creator | None = None) -> Video:
         """Insert or update the row matching ``(platform, platform_id)``.
 
         Uses SQLite's ``INSERT ... ON CONFLICT(platform_id) DO UPDATE``
@@ -59,7 +59,7 @@ class VideoRepositorySQLite:
         """
         payload = _video_to_row(video)
         # If a creator entity is provided and has an id, bind it now.
-        if creator is not None and hasattr(creator, "id") and creator.id is not None:
+        if creator is not None and creator.id is not None:
             payload["creator_id"] = int(creator.id)
         stmt = sqlite_insert(videos_table).values(**payload)
         # On conflict, update every field except id and created_at.

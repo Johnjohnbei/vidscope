@@ -22,6 +22,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from mcp.server.fastmcp.exceptions import ToolError
 
 from vidscope.infrastructure.config import reset_config_cache
 from vidscope.infrastructure.container import Container, build_container
@@ -179,7 +180,7 @@ class TestTrendingToolValidation:
     ) -> None:
         """since='1week' must cause an error (T-INPUT-02)."""
         server = build_mcp_server(sandboxed_container)
-        with pytest.raises(Exception):
+        with pytest.raises(ToolError):
             asyncio.run(
                 server.call_tool("vidscope_trending", {"since": "1week"})
             )
@@ -189,7 +190,7 @@ class TestTrendingToolValidation:
     ) -> None:
         """platform='myspace' must cause an error (T-INPUT-03)."""
         server = build_mcp_server(sandboxed_container)
-        with pytest.raises(Exception):
+        with pytest.raises(ToolError):
             asyncio.run(
                 server.call_tool(
                     "vidscope_trending", {"since": "7d", "platform": "myspace"}
@@ -199,7 +200,7 @@ class TestTrendingToolValidation:
     def test_limit_zero_raises(self, sandboxed_container: Container) -> None:
         """limit=0 must cause an error (T-INPUT-01)."""
         server = build_mcp_server(sandboxed_container)
-        with pytest.raises(Exception):
+        with pytest.raises(ToolError):
             asyncio.run(
                 server.call_tool(
                     "vidscope_trending", {"since": "7d", "limit": 0}
@@ -211,7 +212,7 @@ class TestTrendingToolValidation:
     ) -> None:
         """since='-1d' must cause an error (strict parser, T-INPUT-02)."""
         server = build_mcp_server(sandboxed_container)
-        with pytest.raises(Exception):
+        with pytest.raises(ToolError):
             asyncio.run(
                 server.call_tool("vidscope_trending", {"since": "-1d"})
             )

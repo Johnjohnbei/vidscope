@@ -32,7 +32,7 @@ def _make_m010_container(*, hits: list) -> MagicMock:
             return None
 
     container = MagicMock()
-    container.unit_of_work = lambda: _UoW()
+    container.unit_of_work = _UoW
     return container
 
 
@@ -77,7 +77,7 @@ class TestSearchM010Facets:
                 return None
 
         container = MagicMock()
-        container.unit_of_work = lambda: _UoW()
+        container.unit_of_work = _UoW
         return container
 
     def test_search_with_valid_content_type(self, monkeypatch) -> None:

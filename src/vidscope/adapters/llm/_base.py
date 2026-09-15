@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 import time
 from dataclasses import dataclass
@@ -452,7 +453,7 @@ def _parse_score_100(value: Any) -> float | None:
         num = float(value)
     except (TypeError, ValueError):
         return None
-    if num != num:  # NaN
+    if math.isnan(num):
         return None
     return max(0.0, min(100.0, num))
 
@@ -495,23 +496,14 @@ def _parse_bool_flag(value: Any) -> bool | None:
     Recognises: True/False, 0/1, 'true'/'false' (case-insensitive),
     'yes'/'no', 't'/'f'. Any other value → None.
     """
-    if value is None:
-        return None
     if isinstance(value, bool):
         return value
     if isinstance(value, int):
-        if value == 1:
-            return True
-        if value == 0:
-            return False
-        return None
+        return {1: True, 0: False}.get(value)
     if isinstance(value, str):
         norm = value.strip().lower()
-        if norm in _TRUTHY_STRINGS:
-            return True
-        if norm in _FALSY_STRINGS:
-            return False
-        return None
+        if norm in _TRUTHY_STRINGS or norm in _FALSY_STRINGS:
+            return norm in _TRUTHY_STRINGS
     return None
 
 
@@ -543,7 +535,7 @@ _REASONING_MAX_CHARS: int = 500
 
 def _parse_reasoning(value: Any) -> str | None:
     """Parse reasoning text. None for empty/non-string. Truncated at 500."""
-    if value is None or not isinstance(value, str):
+    if not isinstance(value, str):
         return None
     text = value.strip()
     if not text:

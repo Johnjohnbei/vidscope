@@ -62,11 +62,8 @@ def review_command(
             raise fail_user("--note and --clear-note are mutually exclusive.")
 
         parsed_status = _parse_status(status)
-        resolved_notes: str | None
-        if clear_note:
-            resolved_notes = ""
-        else:
-            resolved_notes = note  # None -> preserve, str -> replace
+        # None -> preserve, str -> replace, "" -> clear
+        resolved_notes: str | None = "" if clear_note else note
 
         container = acquire_container()
         use_case = SetVideoTrackingUseCase(

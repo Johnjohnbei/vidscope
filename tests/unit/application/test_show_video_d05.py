@@ -30,7 +30,9 @@ def _make_video(vid: int = 1) -> Video:
     )
 
 
-def _make_stats(vid: int = 1, captured_at: datetime | None = None, view_count: int = 1000) -> VideoStats:
+def _make_stats(
+    vid: int = 1, captured_at: datetime | None = None, view_count: int = 1000
+) -> VideoStats:
     ts = captured_at or datetime(2026, 1, 5, tzinfo=UTC)
     return VideoStats(
         video_id=VideoId(vid),

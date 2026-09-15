@@ -36,7 +36,9 @@ def _make_container(*, existing: VideoTracking | None = None) -> MagicMock:
             self._store[int(tracking.video_id)] = persisted
             return persisted
 
-        def list_by_status(self, status: TrackingStatus, *, limit: int = 1000) -> list[VideoTracking]:
+        def list_by_status(
+            self, status: TrackingStatus, *, limit: int = 1000
+        ) -> list[VideoTracking]:
             return []
 
         def list_starred(self, *, limit: int = 1000) -> list[VideoTracking]:
@@ -53,7 +55,7 @@ def _make_container(*, existing: VideoTracking | None = None) -> MagicMock:
             return None
 
     container = MagicMock()
-    container.unit_of_work = lambda: _FakeUoW()
+    container.unit_of_work = _FakeUoW
     return container
 
 

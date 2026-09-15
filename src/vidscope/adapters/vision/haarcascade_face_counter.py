@@ -36,7 +36,7 @@ class HaarcascadeFaceCounter:
         if self._cv2 is not None and self._cascade is not None:
             return self._cv2, self._cascade
         try:
-            import cv2  # noqa: PLC0415
+            import cv2  # type: ignore[import-not-found, unused-ignore]  # optional "vision" extra  # noqa: PLC0415
         except ImportError:
             _logger.info(
                 "opencv-python-headless not installed — face count disabled. "

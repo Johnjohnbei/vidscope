@@ -17,12 +17,14 @@ import typer
 from rich.table import Table
 
 from vidscope.application.refresh_stats import (
+    RefreshStatsForWatchlistResult,
     RefreshStatsForWatchlistUseCase,
     RefreshStatsUseCase,
 )
 from vidscope.application.watchlist import (
     AddWatchedAccountUseCase,
     ListWatchedAccountsUseCase,
+    RefreshSummary,
     RefreshWatchlistUseCase,
     RemoveWatchedAccountUseCase,
 )
@@ -226,9 +228,6 @@ def _render_combined_summary(
     Matches D-05 requirement: both counters (new_videos + stats_refreshed)
     visible in one output. ASCII-only — no Unicode glyphs.
     """
-    from vidscope.application.refresh_stats import RefreshStatsForWatchlistResult
-    from vidscope.application.watchlist import RefreshSummary
-
     assert isinstance(watch_summary, RefreshSummary)
 
     console.print(

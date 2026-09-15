@@ -499,7 +499,8 @@ class TestExecuteUnavailableEngine:
 class TestExecuteMediaResolutionErrors:
     def test_resolve_exception_is_skipped_per_frame(self, tmp_path: Path) -> None:
         class _BrokenStorage:
-            stored: list[tuple[str, Path]] = []
+            def __init__(self) -> None:
+                self.stored: list[tuple[str, Path]] = []
 
             def resolve(self, key: str) -> Path:
                 raise RuntimeError("disk unplugged")

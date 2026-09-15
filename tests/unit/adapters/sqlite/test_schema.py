@@ -118,7 +118,9 @@ class TestInitDb:
     def test_ensure_description_column_idempotent(self, tmp_path: object) -> None:
         """M012/S01 — description column added idempotently, second init_db is a no-op."""
         from pathlib import Path
-        from sqlalchemy import create_engine, text
+
+        from sqlalchemy import text
+
         from vidscope.infrastructure.sqlite_engine import build_engine
 
         db_path = Path(str(tmp_path)) / "test_desc.db"  # type: ignore[arg-type]

@@ -36,7 +36,7 @@ def _make_factory(*, hits: list, allowed_ids: list[int] | None = None) -> Any:
         def __exit__(self, *_: Any) -> None:
             return None
 
-    return lambda: _UoW()
+    return _UoW
 
 
 class TestSearchFiltersIsEmpty:
@@ -122,10 +122,11 @@ class TestNoInfrastructureImport:
     """application-has-no-adapters contract sanity check."""
 
     def test_module_has_no_adapter_or_infra_imports(self) -> None:
-        src = open(
+        with open(
             "src/vidscope/application/search_videos.py",
             encoding="utf-8",
-        ).read()
+        ) as fh:
+            src = fh.read()
         for forbidden in (
             "from vidscope.adapters",
             "from vidscope.infrastructure",

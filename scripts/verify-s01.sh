@@ -153,12 +153,25 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 6. Ingest happy path writes a PENDING pipeline_runs row
+# 6. An undownloadable URL fails cleanly and is recorded as a FAILED run
 # ---------------------------------------------------------------------------
-run_step "vidscope add (PENDING stub)" \
-    python -m uv run vidscope add "https://www.youtube.com/watch?v=verify-s01"
+# S01 once stubbed ingest and expected a PENDING row. The real pipeline now
+# downloads, so an offline-invalid id (yt-dlp rejects it locally, no network)
+# must exit 1 and leave exactly one FAILED ingest run behind.
+printf "\n${CYAN}${BOLD}[%02d] vidscope add (undownloadable URL exits 1)${RESET}\n" "$((step_count + 1))"
+step_count=$((step_count + 1))
+set +e
+python -m uv run vidscope add "https://www.youtube.com/watch?v=verify-s01" >/dev/null 2>&1
+add_exit=$?
+set -e
+if [[ "${add_exit}" -eq 1 ]]; then
+    printf "${GREEN}✓${RESET} undownloadable URL exits 1 as expected\n"
+else
+    printf "${RED}✗${RESET} undownloadable URL exit code = %d (expected 1)\n" "${add_exit}"
+    failed_steps+=("vidscope add undownloadable URL exit code")
+fi
 
-run_step "vidscope status (after add, expects 1 run)" \
+run_step "vidscope status (after add, expects 1 failed run)" \
     python -m uv run python -c "
 from vidscope.infrastructure.container import build_container
 container = build_container()
@@ -167,7 +180,7 @@ with container.unit_of_work() as uow:
     assert len(runs) == 1, f'expected 1 run, got {len(runs)}'
     run = runs[0]
     assert run.phase.value == 'ingest', f'wrong phase: {run.phase}'
-    assert run.status.value == 'pending', f'wrong status: {run.status}'
+    assert run.status.value == 'failed', f'wrong status: {run.status}'
     assert run.source_url == 'https://www.youtube.com/watch?v=verify-s01'
     print('pipeline_run ok:', run.id, run.phase.value, run.status.value)
 "

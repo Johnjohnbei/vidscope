@@ -84,7 +84,7 @@ registry_output="$(python -m uv run python -c "
 from vidscope.infrastructure.analyzer_registry import KNOWN_ANALYZERS
 names = sorted(KNOWN_ANALYZERS)
 print(' '.join(names))
-expected = {'anthropic', 'groq', 'heuristic', 'nvidia', 'openai', 'openrouter', 'stub'}
+expected = {'anthropic', 'groq', 'heuristic', 'heuristic-v1', 'nvidia', 'openai', 'openrouter', 'stub'}
 assert set(names) == expected, f'mismatch: got {set(names)}, expected {expected}'
 print('REGISTRY OK')
 " 2>&1)"

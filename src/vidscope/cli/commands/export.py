@@ -6,6 +6,7 @@ Markdown / CSV. Path traversal is validated before writing.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
@@ -20,11 +21,12 @@ from vidscope.cli._support import (
     handle_domain_errors,
     parse_tracking_status,
 )
+from vidscope.ports import Exporter
 
 __all__ = ["export_command"]
 
 
-_FORMATS = {
+_FORMATS: dict[str, Callable[[], Exporter]] = {
     "json": JsonExporter,
     "markdown": MarkdownExporter,
     "csv": CsvExporter,

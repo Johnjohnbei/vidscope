@@ -62,11 +62,10 @@ class SetVideoTrackingUseCase:
         vid = VideoId(int(video_id))
         with self._uow_factory() as uow:
             existing = uow.video_tracking.get_for_video(vid)
-            resolved_notes: str | None
-            if notes is None and existing is not None:
-                resolved_notes = existing.notes  # preserve
-            else:
-                resolved_notes = notes  # may be "", replace; may be str, replace
+            # None preserves the existing notes; "" or any str replaces them.
+            resolved_notes: str | None = (
+                existing.notes if notes is None and existing is not None else notes
+            )
 
             new_entity = VideoTracking(
                 video_id=vid,

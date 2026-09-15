@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any, cast
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, select
 from sqlalchemy.engine import Connection
 
 from vidscope.adapters.sqlite.schema import analyses as analyses_table
@@ -73,8 +73,6 @@ class AnalysisRepositorySQLite:
         string concatenation touches the query -- SQL injection is structurally
         impossible.
         """
-        from sqlalchemy import and_, func
-
         latest_subq = (
             select(
                 analyses_table.c.video_id.label("vid"),

@@ -42,7 +42,7 @@ class YamlVocabularySource:
         SQLAlchemy Engine pour les requêtes DB dynamiques. None = pas de termes DB.
     """
 
-    def __init__(self, path: Path, engine: "Engine | None" = None) -> None:
+    def __init__(self, path: Path, engine: Engine | None = None) -> None:
         self._path = path
         self._engine = engine
 

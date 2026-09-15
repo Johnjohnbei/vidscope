@@ -105,4 +105,4 @@ class YamlTaxonomy:
 
 # Verify at import time that YamlTaxonomy satisfies the Protocol.
 # This is a structural check, not a runtime isinstance check.
-_: TaxonomyCatalog = YamlTaxonomy.__new__(YamlTaxonomy)  # type: ignore[assignment]
+_: TaxonomyCatalog = YamlTaxonomy.__new__(YamlTaxonomy)

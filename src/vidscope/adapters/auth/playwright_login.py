@@ -9,7 +9,6 @@ Install: uv sync --extra auth
 
 from __future__ import annotations
 
-import asyncio
 import time
 from pathlib import Path
 from typing import Any
@@ -67,14 +66,19 @@ def capture_platform_cookies(
     RuntimeError
         If login times out or the browser is closed before completion.
     """
+    # Validate the platform before the optional import: a bad argument must
+    # raise KeyError whether or not the auth extra is installed.
+    cfg = _PLATFORM_CONFIG[platform]
+
     try:
-        from playwright.sync_api import sync_playwright  # noqa: PLC0415
+        from playwright.sync_api import (  # type: ignore[import-not-found, unused-ignore]  # noqa: PLC0415
+            sync_playwright,  # optional "auth" extra, absent from the dev env
+        )
     except ImportError as exc:
         raise ImportError(
             "playwright is not installed. Run: uv sync --extra auth"
         ) from exc
 
-    cfg = _PLATFORM_CONFIG[platform]
     login_url: str = cfg["login_url"]
     session_cookie: str = cfg["session_cookie"]
     domain_filter: str = cfg["domain_filter"]
@@ -119,8 +123,7 @@ def _write_netscape(cookies: list[dict[str, Any]], path: Path) -> None:
         include_subdomains = "TRUE"
         secure = "TRUE" if c.get("secure") else "FALSE"
         expiry = int(c.get("expires") or 0)
-        if expiry < 0:
-            expiry = 0
+        expiry = max(expiry, 0)
         name: str = c.get("name", "")
         value: str = c.get("value", "")
         path_val: str = c.get("path", "/")

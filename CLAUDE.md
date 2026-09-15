@@ -9,7 +9,7 @@
 - Local-first par design (pas de cloud, pas d'API paid par défaut)
 - CLI Typer + MCP server (stdio local pour AI agents)
 - Hexagonal architecture stricte enforcée par 11 import-linter contracts
-- 1292 unit tests + 84 source files mypy strict-clean
+- 1704 tests (1701 unit + 3 architecture) + 145 source files mypy strict-clean (measured 2026-09-15)
 - 11 milestones complétés (M001-M011), status Alpha
 
 Vision projet + architecture cross-repo : `~/Documents/Atelier/projets/vidscope/vidscope.md`.
@@ -67,7 +67,7 @@ infrastructure ← composition root, wires adapters → ports, builds config
 ```
 
 **Si tu touches au code** :
-- Si tu ajoutes un adapter : 1 fichier `src/vidscope/adapters/<name>/__init__.py` + 1 factory dans `infrastructure/composition.py` + 1 test file `tests/unit/adapters/test_<name>.py`. **NE JAMAIS** importer un autre adapter depuis ton adapter.
+- Si tu ajoutes un adapter : 1 fichier `src/vidscope/adapters/<name>/__init__.py` + 1 câblage dans `build_container` (`infrastructure/container.py`) + 1 test file `tests/unit/adapters/test_<name>.py`. **NE JAMAIS** importer un autre adapter depuis ton adapter.
 - Si tu ajoutes un use case : `src/vidscope/application/<usecase>.py` qui dépend uniquement de `domain` + `ports` + `pipeline`. Aucun appel I/O direct.
 - Si tu ajoutes un domain object : `src/vidscope/domain/<name>.py` avec stdlib + typing only. Pas d'`httpx`, pas de `sqlalchemy`, pas de `yt-dlp`.
 - Si tu touches `pipeline/` : tu peux importer ports mais pas adapter concret. Le `PipelineRunner` reçoit les ports en constructor injection.
@@ -79,7 +79,7 @@ infrastructure ← composition root, wires adapters → ports, builds config
 - **UPPER_CASE** pour constantes module-level (ex: `DEFAULT_ANALYZER = "heuristic"`)
 - **Préfixes** : `_private_helper()` pour internal, `__double_underscore` jamais (Python name mangling rare cases only)
 - **Tests** : `test_<feature>.py` dans `tests/unit/` ou `tests/integration/`. Functions `def test_<scenario>():`
-- **Adapters dirs** : `src/vidscope/adapters/<name>/` (singular, kebab-case OR snake_case — dans VidScope c'est snake_case : `sqlite`, `ytdlp`, `ffmpeg`, `whisper`, `heuristic`, `llm`, `fs`, `export`, `text`, `vision`, `auth`, `config`, `instaloader`)
+- **Adapters dirs** : `src/vidscope/adapters/<name>/` (singular, kebab-case OR snake_case ; dans VidScope c'est snake_case : `sqlite`, `ytdlp`, `ffmpeg`, `whisper`, `heuristic`, `llm`, `fs`, `export`, `text`, `vision`, `auth`, `config`, `instaloader` ; plus le module `composite.py`, routage et repli des téléchargeurs)
 
 ### Code style (ruff config dans pyproject)
 
@@ -123,7 +123,7 @@ Modules sans stubs : `yt_dlp`, `faster_whisper`, `mcp.*` — fall back à `ignor
 ```bash
 python -m uv run ruff check .                # lint
 python -m uv run mypy src                    # type check strict
-python -m uv run pytest -q                   # 1292 unit tests
+python -m uv run pytest -q                   # 1704 tests: 1701 unit + 3 architecture (2026-09-15)
 python -m uv run lint-imports                # 11 architecture contracts
 ```
 
@@ -136,6 +136,7 @@ bash scripts/verify-m003.sh    # watchlist + refresh (9 steps)
 bash scripts/verify-m004.sh    # 5 LLM analyzers stub HTTP (9 steps)
 bash scripts/verify-m005.sh    # cookies UX stub yt_dlp (10 steps)
 bash scripts/verify-m011.sh    # review, tags, collections, export (10 steps)
+# plus 6 slice scripts : verify-s01.sh à verify-s05.sh, verify-s07.sh
 ```
 
 Tous exit 0 en mode stub. Live validation manuel documenté dans chaque milestone UAT (`.gsd/`).

@@ -135,7 +135,10 @@ class TestAllNineFieldsPopulated:
         assert r.content_type is ContentType.TUTORIAL
 
     def test_review_classified_as_review(self) -> None:
-        text = "A full review of the product. Pros and cons, compared versus others. Verdict: better."
+        text = (
+            "A full review of the product. Pros and cons, compared versus others. "
+            "Verdict: better."
+        )
         a = HeuristicAnalyzerV2(taxonomy=_StubTaxonomy())
         r = a.analyze(_make_transcript(text))
         assert r.content_type is ContentType.REVIEW

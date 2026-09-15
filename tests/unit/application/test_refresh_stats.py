@@ -402,7 +402,7 @@ def test_refresh_stats_watchlist_per_account_error_isolation() -> None:
 
     uc = RefreshStatsForWatchlistUseCase(
         refresh_stats=refresh_mock,
-        unit_of_work_factory=lambda: _FakeUoW(),
+        unit_of_work_factory=_FakeUoW,
     )
     result = uc.execute()
     assert result.accounts_checked == 2

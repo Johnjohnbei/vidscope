@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -11,13 +11,12 @@ import pytest
 
 from vidscope.adapters.instaloader.downloader import (
     InstaLoaderDownloader,
-    _extract_shortcode,
     _download_images,
+    _extract_shortcode,
     _normalize_post_typename,
 )
 from vidscope.domain import IngestError, MediaType, Platform
 from vidscope.ports import ProbeStatus
-
 
 # ---------------------------------------------------------------------------
 # _extract_shortcode
@@ -241,7 +240,7 @@ def _make_post(
     post.url = url
     post.caption = caption
     post.owner_username = owner_username
-    post.date_utc = datetime(2026, 4, 20, tzinfo=timezone.utc)
+    post.date_utc = datetime(2026, 4, 20, tzinfo=UTC)
     post.likes = likes
     post.comments = comments
     if sidecar_nodes is not None:
@@ -294,39 +293,47 @@ class TestInstaLoaderDownloaderDownload:
         post = _make_post(typename="GraphVideo", is_video=True)
         fake_il = _make_fake_instaloader(post)
 
-        with patch.dict(sys.modules, {"instaloader": fake_il}):
-            with pytest.raises(IngestError, match="no downloadable images"):
-                InstaLoaderDownloader().download(
-                    "https://www.instagram.com/p/DXJXAQkAbYt/", str(tmp_path)
-                )
+        with (
+            patch.dict(sys.modules, {"instaloader": fake_il}),
+            pytest.raises(IngestError, match="no downloadable images"),
+        ):
+            InstaLoaderDownloader().download(
+                "https://www.instagram.com/p/DXJXAQkAbYt/", str(tmp_path)
+            )
 
     def test_instaloader_not_installed_raises(self, tmp_path: Path) -> None:
-        with patch.dict(sys.modules, {"instaloader": None}):
-            with pytest.raises(IngestError, match="instaloader is not installed"):
-                InstaLoaderDownloader().download(
-                    "https://www.instagram.com/p/DXJXAQkAbYt/", str(tmp_path)
-                )
+        with (
+            patch.dict(sys.modules, {"instaloader": None}),
+            pytest.raises(IngestError, match="instaloader is not installed"),
+        ):
+            InstaLoaderDownloader().download(
+                "https://www.instagram.com/p/DXJXAQkAbYt/", str(tmp_path)
+            )
 
     def test_invalid_url_raises(self, tmp_path: Path) -> None:
         post = _make_post()
         fake_il = _make_fake_instaloader(post)
 
-        with patch.dict(sys.modules, {"instaloader": fake_il}):
-            with pytest.raises(IngestError, match="cannot extract"):
-                InstaLoaderDownloader().download(
-                    "https://www.youtube.com/watch?v=abc", str(tmp_path)
-                )
+        with (
+            patch.dict(sys.modules, {"instaloader": fake_il}),
+            pytest.raises(IngestError, match="cannot extract"),
+        ):
+            InstaLoaderDownloader().download(
+                "https://www.youtube.com/watch?v=abc", str(tmp_path)
+            )
 
     def test_post_fetch_failure_raises_retryable(self, tmp_path: Path) -> None:
         fake_il = MagicMock()
         fake_il.Instaloader.return_value.context._session = _make_session()
         fake_il.Post.from_shortcode.side_effect = ConnectionError("timeout")
 
-        with patch.dict(sys.modules, {"instaloader": fake_il}):
-            with pytest.raises(IngestError) as info:
-                InstaLoaderDownloader().download(
-                    "https://www.instagram.com/p/DXJXAQkAbYt/", str(tmp_path)
-                )
+        with (
+            patch.dict(sys.modules, {"instaloader": fake_il}),
+            pytest.raises(IngestError) as info,
+        ):
+            InstaLoaderDownloader().download(
+                "https://www.instagram.com/p/DXJXAQkAbYt/", str(tmp_path)
+            )
 
         assert info.value.retryable is True
 

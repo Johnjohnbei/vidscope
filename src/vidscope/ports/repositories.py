@@ -26,6 +26,7 @@ Design notes
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Protocol, runtime_checkable
 
 from vidscope.domain import (
@@ -95,7 +96,7 @@ class VideoRepository(Protocol):
         """
         ...
 
-    def upsert_by_platform_id(self, video: Video) -> Video:
+    def upsert_by_platform_id(self, video: Video, creator: Creator | None = None) -> Video:
         """Insert ``video`` or update the existing row matching
         ``(platform, platform_id)``. Returns the resulting entity with
         ``id`` populated. Idempotent."""
@@ -124,6 +125,16 @@ class VideoRepository(Protocol):
         all known videos for a watched account without a creator_id FK.
         Capped at ``limit`` (default 1000) to avoid unbounded scans.
         """
+        ...
+
+    def list_by_creator(
+        self, creator_id: CreatorId, *, limit: int = 1000
+    ) -> list[Video]:
+        """Return videos linked to ``creator_id``, newest first (M006)."""
+        ...
+
+    def count_by_creator(self, creator_id: CreatorId) -> int:
+        """Return the number of videos linked to ``creator_id`` (M006)."""
         ...
 
     def update_visual_metadata(

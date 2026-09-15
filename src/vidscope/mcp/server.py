@@ -177,7 +177,9 @@ def build_mcp_server(container: Container) -> FastMCP:
 
             filters = SearchFilters(
                 content_type=parsed_ct,
-                min_actionability=float(min_actionability) if min_actionability is not None else None,
+                min_actionability=(
+                    float(min_actionability) if min_actionability is not None else None
+                ),
                 is_sponsored=is_sponsored,
                 status=parsed_status,
                 starred=starred,
@@ -514,7 +516,9 @@ def build_mcp_server(container: Container) -> FastMCP:
                         "frame_id": int(ft.frame_id) if ft.frame_id is not None else None,
                         "text": ft.text,
                         "confidence": float(ft.confidence),
-                        "timestamp_ms": frame_ts.get(int(ft.frame_id)) if ft.frame_id is not None else None,
+                        "timestamp_ms": (
+                            frame_ts.get(int(ft.frame_id)) if ft.frame_id is not None else None
+                        ),
                     }
                     for ft in frame_texts
                 ],

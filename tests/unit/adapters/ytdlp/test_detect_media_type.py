@@ -4,11 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 from vidscope.adapters.ytdlp.downloader import _detect_media_type_and_paths
 from vidscope.domain import MediaType, PlatformId
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -55,7 +52,7 @@ class TestDetectMediaTypeAndPaths:
         info = {
             "requested_downloads": [{"filepath": str(media_file)}],
         }
-        media_type, paths = _detect_media_type_and_paths(
+        media_type, _paths = _detect_media_type_and_paths(
             info, tmp_path, PlatformId("abc123")
         )
         assert media_type is MediaType.IMAGE

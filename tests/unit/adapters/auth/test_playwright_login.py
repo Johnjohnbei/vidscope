@@ -20,7 +20,6 @@ from vidscope.adapters.auth.playwright_login import (
     capture_platform_cookies,
 )
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -73,7 +72,8 @@ class TestWriteNetscape:
     def test_empty_cookies_writes_header_only(self, tmp_path: Path) -> None:
         dest = tmp_path / "c.txt"
         _write_netscape([], dest)
-        lines = [l for l in dest.read_text(encoding="utf-8").splitlines() if not l.startswith("#")]
+        text = dest.read_text(encoding="utf-8")
+        lines = [ln for ln in text.splitlines() if not ln.startswith("#")]
         assert lines == []
 
     def test_single_cookie_fields(self, tmp_path: Path) -> None:
@@ -82,7 +82,8 @@ class TestWriteNetscape:
             {"domain": "instagram.com", "name": "sessionid", "value": "tok",
              "path": "/foo", "secure": True, "expires": 9999999999},
         ], dest)
-        lines = [l for l in dest.read_text(encoding="utf-8").splitlines() if not l.startswith("#")]
+        text = dest.read_text(encoding="utf-8")
+        lines = [ln for ln in text.splitlines() if not ln.startswith("#")]
         assert len(lines) == 1
         cols = lines[0].split("\t")
         assert cols[0] == ".instagram.com"   # domain with dot
@@ -109,7 +110,8 @@ class TestWriteNetscape:
             {"domain": "x.com", "name": "a", "value": "b",
              "path": "/", "secure": False, "expires": -1},
         ], dest)
-        lines = [l for l in dest.read_text(encoding="utf-8").splitlines() if not l.startswith("#")]
+        text = dest.read_text(encoding="utf-8")
+        lines = [ln for ln in text.splitlines() if not ln.startswith("#")]
         assert lines[0].split("\t")[4] == "0"
 
     def test_secure_false(self, tmp_path: Path) -> None:
@@ -118,7 +120,8 @@ class TestWriteNetscape:
             {"domain": "a.com", "name": "k", "value": "v",
              "path": "/", "secure": False, "expires": 0},
         ], dest)
-        lines = [l for l in dest.read_text(encoding="utf-8").splitlines() if not l.startswith("#")]
+        text = dest.read_text(encoding="utf-8")
+        lines = [ln for ln in text.splitlines() if not ln.startswith("#")]
         assert lines[0].split("\t")[3] == "FALSE"
 
     def test_multiple_cookies(self, tmp_path: Path) -> None:
@@ -129,7 +132,8 @@ class TestWriteNetscape:
             {"domain": "b.com", "name": "k2", "value": "v2",
              "path": "/", "secure": True, "expires": 1},
         ], dest)
-        lines = [l for l in dest.read_text(encoding="utf-8").splitlines() if not l.startswith("#")]
+        text = dest.read_text(encoding="utf-8")
+        lines = [ln for ln in text.splitlines() if not ln.startswith("#")]
         assert len(lines) == 2
 
 

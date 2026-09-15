@@ -263,20 +263,17 @@ def _detect_content_type(lowered: str, tokens: list[str]) -> ContentType:
     token_set = set(tokens)
     if token_set & _ACTION_MARKERS or "how to" in lowered or "comment faire" in lowered:
         return ContentType.TUTORIAL
-    if token_set & _REVIEW_MARKERS:
-        return ContentType.REVIEW
-    if token_set & _NEWS_MARKERS:
-        return ContentType.NEWS
-    if token_set & _VLOG_MARKERS:
-        return ContentType.VLOG
-    if token_set & _COMEDY_MARKERS:
-        return ContentType.COMEDY
-    if token_set & _PROMO_MARKERS:
-        return ContentType.PROMO
+    for markers, content_type in (
+        (_REVIEW_MARKERS, ContentType.REVIEW),
+        (_NEWS_MARKERS, ContentType.NEWS),
+        (_VLOG_MARKERS, ContentType.VLOG),
+        (_COMEDY_MARKERS, ContentType.COMEDY),
+        (_PROMO_MARKERS, ContentType.PROMO),
+    ):
+        if token_set & markers:
+            return content_type
     # Educational fallback for content-heavy but not instructional videos
-    if len(tokens) > 50:
-        return ContentType.EDUCATIONAL
-    return ContentType.UNKNOWN
+    return ContentType.EDUCATIONAL if len(tokens) > 50 else ContentType.UNKNOWN
 
 
 def _build_reasoning(

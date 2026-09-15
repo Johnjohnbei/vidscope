@@ -31,8 +31,12 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 from vidscope.ports.repositories import (
     AnalysisRepository,
     CollectionRepository,
+    CreatorRepository,
     FrameRepository,
     FrameTextRepository,
+    HashtagRepository,
+    LinkRepository,
+    MentionRepository,
     PipelineRunRepository,
     TagRepository,
     TranscriptRepository,
@@ -75,6 +79,10 @@ class UnitOfWork(Protocol):
     video_tracking: VideoTrackingRepository
     tags: TagRepository
     collections: CollectionRepository
+    creators: CreatorRepository
+    hashtags: HashtagRepository
+    mentions: MentionRepository
+    links: LinkRepository
 
     def __enter__(self) -> UnitOfWork:
         ...

@@ -19,6 +19,7 @@ Design rules (from M009-CONTEXT.md)
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -60,8 +61,6 @@ def views_velocity_24h(history: list[VideoStats]) -> float | None:
     latest = sorted_history[-1]
 
     # 24-hour window ending at latest snapshot
-    from datetime import timedelta
-
     window_start = latest.captured_at - timedelta(hours=24)
     window = [s for s in sorted_history if s.captured_at >= window_start]
 

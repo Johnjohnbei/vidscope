@@ -69,7 +69,9 @@ class TestAppend:
         with engine.begin() as conn:
             repo = VideoStatsRepositorySQLite(conn)
             repo.append(VideoStats(video_id=vid, captured_at=base, view_count=100))
-            repo.append(VideoStats(video_id=vid, captured_at=base + timedelta(hours=1), view_count=200))
+            repo.append(
+                VideoStats(video_id=vid, captured_at=base + timedelta(hours=1), view_count=200)
+            )
             rows = repo.list_for_video(vid)
             assert len(rows) == 2
 
@@ -121,7 +123,9 @@ class TestLatestForVideo:
         with engine.begin() as conn:
             repo = VideoStatsRepositorySQLite(conn)
             repo.append(VideoStats(video_id=vid, captured_at=base, view_count=100))
-            repo.append(VideoStats(video_id=vid, captured_at=base + timedelta(hours=1), view_count=200))
+            repo.append(
+                VideoStats(video_id=vid, captured_at=base + timedelta(hours=1), view_count=200)
+            )
             latest = repo.latest_for_video(vid)
             assert latest is not None
             assert latest.view_count == 200

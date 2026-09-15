@@ -68,7 +68,7 @@ def _make_container(*, video: Video | None, analysis: Analysis | None) -> Any:
             return None
 
     container = MagicMock()
-    container.unit_of_work = lambda: _UoW()
+    container.unit_of_work = _UoW
     return container
 
 

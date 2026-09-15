@@ -111,9 +111,19 @@ class TestListCreatorsDualFilter:
         self, uow_factory: UnitOfWorkFactory
     ) -> None:
         with uow_factory() as uow:
-            uow.creators.upsert(_creator("@yt_big", platform=Platform.YOUTUBE, follower_count=50000, platform_user_id="ytbig"))
-            uow.creators.upsert(_creator("@yt_small", platform=Platform.YOUTUBE, follower_count=100, platform_user_id="ytsmall"))
-            uow.creators.upsert(_creator("@tt_big", platform=Platform.TIKTOK, follower_count=50000, platform_user_id="ttbig"))
+            for handle, platform, followers, user_id in (
+                ("@yt_big", Platform.YOUTUBE, 50000, "ytbig"),
+                ("@yt_small", Platform.YOUTUBE, 100, "ytsmall"),
+                ("@tt_big", Platform.TIKTOK, 50000, "ttbig"),
+            ):
+                uow.creators.upsert(
+                    _creator(
+                        handle,
+                        platform=platform,
+                        follower_count=followers,
+                        platform_user_id=user_id,
+                    )
+                )
 
         uc = ListCreatorsUseCase(unit_of_work_factory=uow_factory)
         result = uc.execute(platform=Platform.YOUTUBE, min_followers=10000)

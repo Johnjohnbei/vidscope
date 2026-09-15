@@ -95,6 +95,8 @@ filterwarnings = [
 line-length = 100
 target-version = "py312"
 src = ["src", "tests"]
+# Agent worktrees are full repo copies; linting them doubles every finding.
+extend-exclude = [".claude"]
 
 [tool.ruff.lint]
 select = [
@@ -199,4 +201,5 @@ dev = [
     "pytest>=9.0,<10",
     "pytest-cov>=7.0,<8",
     "ruff>=0.15,<1",
+    "types-pyyaml>=6.0.12.20260906,<7",
 ]

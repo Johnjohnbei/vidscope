@@ -464,7 +464,7 @@ def _seed_carousel_video(
                 for i in range(len(frame_texts))
             ]
         )
-        for frame, text in zip(frames, frame_texts):
+        for frame, text in zip(frames, frame_texts, strict=True):
             assert frame.id is not None
             uow.frame_texts.add_many_for_frame(
                 frame.id,

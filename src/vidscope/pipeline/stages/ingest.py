@@ -187,6 +187,15 @@ class IngestStage:
 
             # 6. Upsert the videos row.
             persisted = uow.videos.upsert_by_platform_id(video)
+            if persisted.id is None:
+                # The port contract guarantees an id; without one every
+                # later stage would skip on ``ctx.video_id is None`` and
+                # the run would report a silent success.
+                raise IngestError(
+                    f"video repository returned no id for "
+                    f"{outcome.platform.value}/{outcome.platform_id}",
+                    retryable=False,
+                )
 
             # 7. Mutate the pipeline context.
             ctx.video_id = persisted.id

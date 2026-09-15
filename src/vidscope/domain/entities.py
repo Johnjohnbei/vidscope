@@ -78,7 +78,7 @@ class Video:
     upload_date: str | None = None
     view_count: int | None = None
     media_key: str | None = None
-    creator_id: "CreatorId | None" = None
+    creator_id: CreatorId | None = None
     music_track: str | None = None
     music_artist: str | None = None
     description: str | None = None

@@ -77,7 +77,4 @@ class SponsorDetector:
         if not text:
             return False
         lowered = text.lower()
-        for marker in self._markers:
-            if marker in lowered:
-                return True
-        return False
+        return any(marker in lowered for marker in self._markers)

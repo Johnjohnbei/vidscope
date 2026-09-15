@@ -35,7 +35,9 @@ class _FakeAnalysisRepo:
     def __init__(self, allowed: list[int]) -> None:
         self._allowed = allowed
 
-    def list_by_filters(self, *, content_type=None, min_actionability=None, is_sponsored=None, limit=1000):
+    def list_by_filters(
+        self, *, content_type=None, min_actionability=None, is_sponsored=None, limit=1000
+    ):
         return [VideoId(v) for v in self._allowed]
 
 

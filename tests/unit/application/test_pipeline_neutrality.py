@@ -79,9 +79,8 @@ class TestPipelineNeutrality:
             vid = int(v.id)
 
         with SqliteUnitOfWork(engine) as uow:
-            uow.video_tracking.upsert(VideoTracking(video_id=VideoId(vid), status=TrackingStatus.NEW))
-            uow.video_tracking.upsert(VideoTracking(video_id=VideoId(vid), status=TrackingStatus.REVIEWED))
-            uow.video_tracking.upsert(VideoTracking(video_id=VideoId(vid), status=TrackingStatus.SAVED))
+            for status in (TrackingStatus.NEW, TrackingStatus.REVIEWED, TrackingStatus.SAVED):
+                uow.video_tracking.upsert(VideoTracking(video_id=VideoId(vid), status=status))
 
         with engine.connect() as conn:
             count = conn.execute(

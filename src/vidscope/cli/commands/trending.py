@@ -69,10 +69,10 @@ def _parse_platform(raw: str | None) -> Platform | None:
         return None
     try:
         return Platform(raw.strip().lower())
-    except ValueError:
+    except ValueError as exc:
         raise typer.BadParameter(
             f"invalid --platform: {raw!r} (expected instagram|tiktok|youtube)"
-        )
+        ) from exc
 
 
 def trending_command(

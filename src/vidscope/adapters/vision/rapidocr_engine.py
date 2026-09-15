@@ -42,7 +42,11 @@ class RapidOcrEngine:
         if self._engine is not None:
             return self._engine
         try:
-            from rapidocr_onnxruntime import RapidOCR  # noqa: PLC0415
+            # Optional "vision" extra, untyped and absent from the dev env: the
+            # ignore also tolerates environments where the extra is installed.
+            from rapidocr_onnxruntime import (  # type: ignore[import-not-found, unused-ignore]  # noqa: PLC0415
+                RapidOCR,
+            )
         except ImportError:
             _logger.info(
                 "rapidocr-onnxruntime not installed — OCR disabled. "

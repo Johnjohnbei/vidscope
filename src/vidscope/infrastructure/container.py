@@ -43,16 +43,16 @@ from pathlib import Path
 
 from sqlalchemy import Engine
 
+from vidscope.adapters.composite import PlatformRoutingDownloader
 from vidscope.adapters.config import YamlTaxonomy, YamlVocabularySource
 from vidscope.adapters.ffmpeg import FfmpegFrameExtractor
 from vidscope.adapters.fs.local_media_storage import LocalMediaStorage
+from vidscope.adapters.instaloader import InstaLoaderDownloader
 from vidscope.adapters.sqlite.schema import init_db
 from vidscope.adapters.sqlite.unit_of_work import SqliteUnitOfWork
 from vidscope.adapters.text import RegexLinkExtractor
 from vidscope.adapters.vision import HaarcascadeFaceCounter, RapidOcrEngine
 from vidscope.adapters.whisper import FasterWhisperTranscriber
-from vidscope.adapters.composite import PlatformRoutingDownloader
-from vidscope.adapters.instaloader import InstaLoaderDownloader
 from vidscope.adapters.ytdlp import YtdlpDownloader, YtdlpStatsProbe
 from vidscope.infrastructure.analyzer_registry import build_analyzer
 from vidscope.infrastructure.config import Config, get_config

@@ -40,7 +40,7 @@ def _make_m011_container(*, hits: list) -> Any:
             return None
 
     container = MagicMock()
-    container.unit_of_work = lambda: _UoW()
+    container.unit_of_work = _UoW
     return container
 
 

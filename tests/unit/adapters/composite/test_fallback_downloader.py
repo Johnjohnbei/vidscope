@@ -10,7 +10,6 @@ from vidscope.adapters.composite import FallbackDownloader, PlatformRoutingDownl
 from vidscope.domain import IngestError, MediaType, Platform, PlatformId
 from vidscope.ports import IngestOutcome, ProbeResult, ProbeStatus
 
-
 # ---------------------------------------------------------------------------
 # Fakes
 # ---------------------------------------------------------------------------
@@ -236,7 +235,9 @@ class TestPlatformRoutingDownloaderInstagram:
         # InstaLoaderDownloader raises "no downloadable images found" for pure Reels.
         reel_result = _outcome(media_path="/reel.mp4", media_type=MediaType.VIDEO)
         instaloader = _make_downloader(
-            download_raise=IngestError("no downloadable images found for post 'ABC123'", retryable=False)
+            download_raise=IngestError(
+                "no downloadable images found for post 'ABC123'", retryable=False
+            )
         )
         ytdlp = _make_downloader(download_return=reel_result)
 
@@ -324,9 +325,8 @@ class TestPlatformRoutingDownloaderDelegation:
         ytdlp = _make_downloader(list_return=entries)
         instaloader = _make_downloader()
 
-        result = PlatformRoutingDownloader(ytdlp=ytdlp, instaloader=instaloader).list_channel_videos(
-            "http://channel", limit=3
-        )
+        router = PlatformRoutingDownloader(ytdlp=ytdlp, instaloader=instaloader)
+        result = router.list_channel_videos("http://channel", limit=3)
 
         assert result is entries
         ytdlp.list_channel_videos.assert_called_once_with("http://channel", limit=3)

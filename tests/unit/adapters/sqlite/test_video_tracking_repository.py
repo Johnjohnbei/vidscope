@@ -188,8 +188,12 @@ class TestReads:
         v2 = _insert_video(engine, "ts2")
         with engine.begin() as conn:
             repo = VideoTrackingRepositorySQLite(conn)
-            repo.upsert(VideoTracking(video_id=VideoId(v1), status=TrackingStatus.NEW, starred=True))
-            repo.upsert(VideoTracking(video_id=VideoId(v2), status=TrackingStatus.NEW, starred=False))
+            repo.upsert(
+                VideoTracking(video_id=VideoId(v1), status=TrackingStatus.NEW, starred=True)
+            )
+            repo.upsert(
+                VideoTracking(video_id=VideoId(v2), status=TrackingStatus.NEW, starred=False)
+            )
         with engine.connect() as conn:
             repo = VideoTrackingRepositorySQLite(conn)
             starred = repo.list_starred()

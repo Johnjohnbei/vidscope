@@ -385,11 +385,15 @@ def check_vision() -> CheckResult:
     has_cv2 = importlib.util.find_spec("cv2") is not None
 
     if has_rapidocr and has_cv2:
-        return CheckResult(name="vision", ok=True, version_or_error="rapidocr + cv2 present", remediation="")
+        return CheckResult(
+            name="vision", ok=True, version_or_error="rapidocr + cv2 present", remediation=""
+        )
     if not has_rapidocr and not has_cv2:
         return CheckResult(
             name="vision", ok=True,
-            version_or_error="rapidocr-onnxruntime and opencv-python-headless not installed (optional)",
+            version_or_error=(
+                "rapidocr-onnxruntime and opencv-python-headless not installed (optional)"
+            ),
             remediation="",
         )
     missing = "opencv-python-headless" if has_rapidocr else "rapidocr-onnxruntime"

@@ -19,7 +19,7 @@ from pathlib import Path
 
 from vidscope.application.search_videos import SearchFilters
 from vidscope.domain import Collection, Tag, VideoId
-from vidscope.ports import Exporter, UnitOfWorkFactory
+from vidscope.ports import Exporter, UnitOfWork, UnitOfWorkFactory
 
 __all__ = ["ExportLibraryUseCase", "ExportRecord"]
 
@@ -111,7 +111,9 @@ class ExportLibraryUseCase:
                 analysis = uow.analyses.get_latest_for_video(VideoId(int(vid)))
                 tracking = uow.video_tracking.get_for_video(VideoId(int(vid)))
                 video_tags: list[Tag] = uow.tags.list_for_video(VideoId(int(vid)))
-                video_colls: list[Collection] = uow.collections.list_collections_for_video(VideoId(int(vid)))
+                video_colls: list[Collection] = uow.collections.list_collections_for_video(
+                    VideoId(int(vid))
+                )
 
                 record = ExportRecord(
                     video_id=int(video.id) if video.id else 0,
@@ -144,7 +146,7 @@ class ExportLibraryUseCase:
 
     def _resolve_filtered_ids(
         self,
-        uow: object,
+        uow: UnitOfWork,
         filters: SearchFilters,
         *,
         limit: int,
@@ -159,7 +161,7 @@ class ExportLibraryUseCase:
         ):
             analysis_ids = {
                 int(v)
-                for v in uow.analyses.list_by_filters(  # type: ignore[union-attr]
+                for v in uow.analyses.list_by_filters(
                     content_type=filters.content_type,
                     min_actionability=filters.min_actionability,
                     is_sponsored=filters.is_sponsored,
@@ -171,31 +173,31 @@ class ExportLibraryUseCase:
         if filters.status is not None:
             sources.append({
                 int(t.video_id)
-                for t in uow.video_tracking.list_by_status(filters.status, limit=limit)  # type: ignore[union-attr]
+                for t in uow.video_tracking.list_by_status(filters.status, limit=limit)
             })
 
         excluded_starred: set[int] | None = None
         if filters.starred is True:
             sources.append({
                 int(t.video_id)
-                for t in uow.video_tracking.list_starred(limit=limit)  # type: ignore[union-attr]
+                for t in uow.video_tracking.list_starred(limit=limit)
             })
         elif filters.starred is False:
             excluded_starred = {
                 int(t.video_id)
-                for t in uow.video_tracking.list_starred(limit=limit)  # type: ignore[union-attr]
+                for t in uow.video_tracking.list_starred(limit=limit)
             }
 
         if filters.tag is not None:
             sources.append({
                 int(v)
-                for v in uow.tags.list_video_ids_for_tag(filters.tag, limit=limit)  # type: ignore[union-attr]
+                for v in uow.tags.list_video_ids_for_tag(filters.tag, limit=limit)
             })
 
         if filters.collection is not None:
             sources.append({
                 int(v)
-                for v in uow.collections.list_video_ids_for_collection(  # type: ignore[union-attr]
+                for v in uow.collections.list_video_ids_for_collection(
                     filters.collection, limit=limit,
                 )
             })
@@ -207,7 +209,7 @@ class ExportLibraryUseCase:
 
         if allowed is None:
             # Only --unstarred → start from all videos
-            all_videos = uow.videos.list_recent(limit=limit)  # type: ignore[union-attr]
+            all_videos = uow.videos.list_recent(limit=limit)
             all_ids = {int(v.id) for v in all_videos if v.id is not None}
             allowed = all_ids
 

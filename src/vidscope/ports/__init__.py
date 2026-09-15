@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from vidscope.ports.clock import Clock
 from vidscope.ports.exporter import Exporter
+from vidscope.ports.link_extractor import LinkExtractor, RawLink
 from vidscope.ports.ocr_engine import FaceCounter, OcrEngine, OcrLine
 from vidscope.ports.pipeline import (
     Analyzer,
@@ -52,7 +53,6 @@ from vidscope.ports.repositories import (
     WatchAccountRepository,
     WatchRefreshRepository,
 )
-from vidscope.ports.link_extractor import LinkExtractor, RawLink
 from vidscope.ports.stats_probe import StatsProbe
 from vidscope.ports.storage import MediaStorage
 from vidscope.ports.taxonomy_catalog import TaxonomyCatalog
@@ -76,7 +76,6 @@ __all__ = [
     "IngestOutcome",
     "LinkExtractor",
     "LinkRepository",
-    "RawLink",
     "MediaStorage",
     "MentionRepository",
     "OcrEngine",
@@ -85,6 +84,7 @@ __all__ = [
     "PipelineRunRepository",
     "ProbeResult",
     "ProbeStatus",
+    "RawLink",
     "SearchIndex",
     "SearchResult",
     "Stage",

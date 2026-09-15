@@ -138,18 +138,17 @@ class TestListByAuthor:
         self, engine: Engine
     ) -> None:
         with SqliteUnitOfWork(engine) as uow:
-            uow.videos.add(
-                _sample_video(platform=Platform.YOUTUBE, platform_id=PlatformId("y1"), author="alice")
-            )
-            uow.videos.add(
-                _sample_video(platform=Platform.YOUTUBE, platform_id=PlatformId("y2"), author="alice")
-            )
-            uow.videos.add(
-                _sample_video(platform=Platform.YOUTUBE, platform_id=PlatformId("y3"), author="bob")
-            )
-            uow.videos.add(
-                _sample_video(platform=Platform.TIKTOK, platform_id=PlatformId("t1"), author="alice")
-            )
+            for platform, platform_id, author in (
+                (Platform.YOUTUBE, "y1", "alice"),
+                (Platform.YOUTUBE, "y2", "alice"),
+                (Platform.YOUTUBE, "y3", "bob"),
+                (Platform.TIKTOK, "t1", "alice"),
+            ):
+                uow.videos.add(
+                    _sample_video(
+                        platform=platform, platform_id=PlatformId(platform_id), author=author
+                    )
+                )
 
         with SqliteUnitOfWork(engine) as uow:
             alice_yt = uow.videos.list_by_author(Platform.YOUTUBE, "alice")
@@ -190,8 +189,9 @@ class TestMediaTypeRoundTrip:
     def test_row_to_video_defaults_to_video_media_type_when_null(
         self, engine: Engine
     ) -> None:
-        from vidscope.domain import MediaType
         from sqlalchemy import text
+
+        from vidscope.domain import MediaType
 
         # Insert a row with media_type = NULL directly, bypassing the domain layer
         with engine.begin() as conn:
@@ -240,8 +240,9 @@ class TestMediaTypeRoundTrip:
             assert found.media_type is MediaType.CAROUSEL
 
     def test_video_to_row_includes_media_type(self, engine: Engine) -> None:
-        from vidscope.domain import MediaType
         from sqlalchemy import text
+
+        from vidscope.domain import MediaType
 
         with SqliteUnitOfWork(engine) as uow:
             uow.videos.add(

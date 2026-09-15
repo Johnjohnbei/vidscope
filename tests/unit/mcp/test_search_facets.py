@@ -63,7 +63,9 @@ class TestMcpSearchFacets:
         assert "hits" in result
         assert isinstance(result["hits"], list)
 
-    def test_no_filters_returns_empty_hits_on_empty_db(self, sandboxed_container: Container) -> None:
+    def test_no_filters_returns_empty_hits_on_empty_db(
+        self, sandboxed_container: Container
+    ) -> None:
         server = build_mcp_server(sandboxed_container)
         tool = _resolve_tool(server, "vidscope_search")
         result = tool.fn(query="q")

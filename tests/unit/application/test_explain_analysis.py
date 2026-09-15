@@ -59,7 +59,7 @@ def _make_uow_factory(*, video: Video | None, analysis: Analysis | None) -> Any:
         def __exit__(self, *_: Any) -> None:
             return None
 
-    return lambda: _UoW()
+    return _UoW
 
 
 class TestExplainAnalysisHappyPath:

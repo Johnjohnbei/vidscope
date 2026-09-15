@@ -513,10 +513,6 @@ class TestTitleCorrections:
         media_storage: LocalMediaStorage,
         cache_dir: Path,
     ) -> None:
-        downloader = FakeDownloader(
-            outcome_factory=lambda d: _outcome_with_title("x", d)  # placeholder
-        )
-
         def factory(destination_dir: str) -> IngestOutcome:
             dest = Path(destination_dir) / "none.mp4"
             dest.write_bytes(b"fake")
@@ -645,3 +641,30 @@ class TestDescriptionAndEngagement:
         with SqliteUnitOfWork(engine) as uow:
             latest = uow.video_stats.latest_for_video(ctx.video_id)  # type: ignore[arg-type]
             assert latest is None
+
+    def test_repository_returning_no_id_raises(
+        self,
+        engine: Engine,
+        media_storage: LocalMediaStorage,
+        cache_dir: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A repository that breaks the "id populated" contract must fail the
+        stage, not leave ctx.video_id None behind a reported success."""
+        downloader = FakeDownloader(
+            outcome_factory=_instagram_outcome_factory("p_noid01")
+        )
+        stage = IngestStage(
+            downloader=downloader,
+            media_storage=media_storage,
+            cache_dir=cache_dir,
+        )
+        ctx = PipelineContext(source_url="https://instagram.com/p/p_noid01/")
+
+        with SqliteUnitOfWork(engine) as uow:
+            # Echo the unsaved entity back: its id is still None.
+            monkeypatch.setattr(uow.videos, "upsert_by_platform_id", lambda video: video)
+            with pytest.raises(IngestError, match="returned no id"):
+                stage.execute(ctx, uow)
+
+        assert ctx.video_id is None
