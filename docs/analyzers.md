@@ -28,7 +28,8 @@ override the default model.
 
 ## How analyzers fit into the pipeline
 
-The pipeline runs five stages: ingest → transcribe → frames → analyze → index.
+The pipeline runs seven stages: ingest → transcribe → frames →
+visual_intelligence → analyze → metadata_extract → index.
 Only the **analyze** stage talks to the analyzer. Every analyzer
 implements the same `Analyzer` Protocol:
 

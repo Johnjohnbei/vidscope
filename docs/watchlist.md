@@ -17,7 +17,7 @@ handle)` instead of `UNIQUE(handle)`.
 A **watchlist refresh** iterates every watched account, calls
 `yt-dlp`'s flat-extract listing endpoint to fetch the most recent N
 videos for each, dedupes against videos already in the library, and
-runs the new ones through the same 5-stage pipeline as a manual
+runs the new ones through the same pipeline as a manual
 `vidscope add`. The result is persisted as a `watch_refreshes` row
 containing totals and any per-account errors.
 
@@ -115,8 +115,9 @@ warnings: 1 error(s) during refresh
   • instagram/@instagram: login required
 ```
 
-Each new video flows through the same 5-stage pipeline as
-`vidscope add`: ingest → transcribe → frames → analyze → index. The
+Each new video flows through the same pipeline as `vidscope add`:
+ingest → transcribe → frames → visual_intelligence → analyze →
+metadata_extract → index. The
 new videos appear immediately in `vidscope list` and `vidscope search`.
 
 A second `vidscope watch refresh` right after returns 0 new videos —

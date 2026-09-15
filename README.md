@@ -13,7 +13,7 @@ It exposes both a **CLI** (`vidscope add <url>`, `vidscope search <query>`) and 
 ## What you get
 
 ```bash
-# Ingest a video — all 5 stages in one command
+# Ingest a video — the full pipeline in one command
 vidscope add https://www.youtube.com/shorts/<id>
 
 # Search across transcripts and analyses
@@ -68,21 +68,23 @@ vidscope export --format csv --out report.csv
 
 ## The pipeline
 
-`vidscope add <url>` runs five decoupled stages, each transactionally coupled to a `pipeline_runs` row:
+`vidscope add <url>` runs seven decoupled stages, each transactionally coupled to a `pipeline_runs` row:
 
-1. **Ingest** — yt-dlp downloads the media file and extracts metadata
+1. **Ingest** — downloads the media and its metadata (Instagram URLs go to instaloader first, everything else to yt-dlp) and sets the media type
 2. **Transcribe** — faster-whisper produces segmented + full text on CPU (int8 quantization)
-3. **Frames** — ffmpeg extracts ~10 representative frames per video
-4. **Analyze** — pluggable provider produces keywords, topics, score, summary
-5. **Index** — FTS5 indexes transcripts and analyses for full-text search
+3. **Frames** — extracts frames from the media
+4. **Visual intelligence** — OCR on every frame, stored as frame texts, plus any links found in that text; also copies a thumbnail and classifies the content shape (OCR is skipped when the optional OCR engine is not installed)
+5. **Analyze** — pluggable provider produces keywords, topics, score, summary
+6. **Metadata extract** — extracts links from the description and the transcript
+7. **Index** — FTS5 indexes transcripts and analyses for full-text search
 
 The pipeline adapts automatically to three media types:
 
-- **VIDEO** — full pipeline: download → transcribe → extract frames → analyze → index
-- **IMAGE** — transcription skipped (no audio); frames = the image itself
-- **CAROUSEL** — transcription skipped; frames = one per slide
+- **VIDEO** — every stage runs
+- **IMAGE** — transcription skipped (no audio)
+- **CAROUSEL** — transcription skipped
 
-Detection is automatic via yt-dlp: multiple downloads → carousel, single image extension → image, otherwise → video. Re-running `vidscope add` on a video that previously failed resumes from the last incomplete stage. Every stage commits transactionally with its `pipeline_runs` row.
+Instagram URLs are downloaded by instaloader, which keeps the image slides of a post (one image → image, several → carousel) and falls back to yt-dlp when it finds no downloadable image, as with a pure Reel. For every other platform, yt-dlp decides: multiple downloads → carousel, single image extension → image, otherwise → video. Re-running `vidscope add` on a video that previously failed skips every stage already satisfied. Every stage commits transactionally with its `pipeline_runs` row.
 
 ## Architecture
 
@@ -196,10 +198,10 @@ src/vidscope/
     llm/            # 5 LLM provider analyzers
     fs/             # local media storage
     export/         # JSON / Markdown / CSV exporters
-  pipeline/         # 5-stage runner
+  pipeline/         # 7-stage runner
   application/      # use cases (one per CLI / MCP entry point)
   cli/              # Typer CLI + sub-applications (mcp, watch, cookies)
-  mcp/              # MCP server exposing 6 tools
+  mcp/              # MCP server exposing 9 tools
   infrastructure/   # composition root + config + analyzer registry
 docs/               # user-facing documentation
 scripts/            # verify-mNNN.sh + utility scripts

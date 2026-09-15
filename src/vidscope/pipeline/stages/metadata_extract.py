@@ -1,4 +1,4 @@
-"""MetadataExtractStage — fifth stage of the pipeline (M007/S03).
+"""MetadataExtractStage — sixth stage of the pipeline (M007/S03).
 
 Extracts URLs from (description, transcript.full_text) via a
 :class:`LinkExtractor` port and persists them to the ``links`` side
@@ -43,7 +43,7 @@ __all__ = ["MetadataExtractStage"]
 
 
 class MetadataExtractStage:
-    """Fifth stage — extract URLs from description + transcript."""
+    """Sixth stage — extract URLs from description + transcript."""
 
     name: str = StageName.METADATA_EXTRACT.value
 

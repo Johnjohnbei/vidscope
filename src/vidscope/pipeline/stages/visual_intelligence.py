@@ -1,4 +1,4 @@
-"""VisualIntelligenceStage — sixth stage of the pipeline (M008/R047).
+"""VisualIntelligenceStage — fourth stage of the pipeline (M008/R047).
 
 Runs the :class:`~vidscope.ports.ocr_engine.OcrEngine` port on every
 :class:`Frame` already persisted by :class:`FramesStage`, writes
@@ -82,7 +82,7 @@ def classify_content_shape(face_counts: list[int]) -> ContentShape:
 
 
 class VisualIntelligenceStage:
-    """Sixth stage — OCR every frame + thumbnail copy + content_shape.
+    """Fourth stage — OCR every frame + thumbnail copy + content_shape.
 
     In a single pass over each frame:
     - Extracts text via :class:`OcrEngine` (R047)

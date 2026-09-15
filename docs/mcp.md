@@ -37,12 +37,14 @@ You should see a `mcp` row in green showing the installed version.
 ## Registered tools
 
 The server exposes 9 tools. Every tool returns a JSON-serializable
-dict; the MCP client handles serialization.
+dict (a list of dicts for `vidscope_trending`); the MCP client
+handles serialization.
 
 ### `vidscope_ingest(url: str)`
 
-Ingest a public video URL through the full 5-stage pipeline:
-download → transcribe → extract frames → analyze → index.
+Ingest a public video URL through the full pipeline:
+ingest → transcribe → frames → visual_intelligence → analyze →
+metadata_extract → index.
 
 **Returns:**
 
@@ -215,6 +217,87 @@ similarity on analysis keywords).
 Empty `suggestions` with a `reason` explaining why when the source
 has no analysis keywords, the source doesn't exist, or no
 candidates share keywords.
+
+### `vidscope_trending(since: str, platform: str | None = None, min_velocity: float = 0.0, limit: int = 20)`
+
+Rank ingested videos by `views_velocity_24h`. Mirrors the
+`vidscope trending` CLI.
+
+- `since`: mandatory window, `N` followed by `h` or `d` (e.g. `24h`, `7d`).
+- `platform`: optional filter (`instagram`, `tiktok`, `youtube`).
+- `min_velocity`: minimum views per hour to appear.
+- `limit`: must be >= 1.
+
+Invalid values raise an error.
+
+**Returns** a list:
+
+```json
+[
+  {
+    "video_id": 1,
+    "platform": "youtube",
+    "title": "Video Title",
+    "views_velocity_24h": 120.5,
+    "engagement_rate": 0.04,
+    "last_captured_at": "2026-04-07T12:00:00+00:00",
+    "latest_view_count": 5000,
+    "latest_like_count": 200
+  }
+]
+```
+
+### `vidscope_get_creator(handle: str, platform: str = "youtube")`
+
+Return the full profile of a creator identified by handle.
+`platform` is `youtube` (default), `tiktok` or `instagram`; any other
+value raises an error.
+
+**Returns:**
+
+```json
+{
+  "found": true,
+  "creator": {
+    "id": 1,
+    "platform": "youtube",
+    "platform_user_id": "UC123",
+    "handle": "@alice",
+    "display_name": "Alice",
+    "profile_url": "https://www.youtube.com/@alice",
+    "avatar_url": null,
+    "follower_count": 12000,
+    "is_verified": false,
+    "first_seen_at": "2026-04-07T12:00:00+00:00",
+    "last_seen_at": "2026-04-07T12:00:00+00:00"
+  }
+}
+```
+
+Unknown creator: `{"found": false, "handle": "@alice"}`.
+
+### `vidscope_get_frame_texts(video_id: int)`
+
+Return the on-screen text extracted by OCR from a video's frames.
+
+**Returns:**
+
+```json
+{
+  "found": true,
+  "video_id": 1,
+  "frame_texts": [
+    {
+      "frame_id": 10,
+      "text": "Step 1: preheat the oven",
+      "confidence": 0.93,
+      "timestamp_ms": 2000
+    }
+  ]
+}
+```
+
+Unknown video: `{"found": false, "video_id": 1, "frame_texts": []}`.
 
 ## Claude Desktop configuration
 

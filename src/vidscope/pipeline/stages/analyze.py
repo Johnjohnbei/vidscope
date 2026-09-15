@@ -1,4 +1,4 @@
-"""AnalyzeStage — fourth stage of the pipeline.
+"""AnalyzeStage — fifth stage of the pipeline.
 
 Reads the transcript produced by the transcribe stage (or, for
 IMAGE / CAROUSEL content without audio, falls back to the OCR
@@ -29,7 +29,7 @@ __all__ = ["AnalyzeStage"]
 
 
 class AnalyzeStage:
-    """Fourth stage of the pipeline — produce a structured analysis."""
+    """Fifth stage of the pipeline — produce a structured analysis."""
 
     name: str = StageName.ANALYZE.value
 

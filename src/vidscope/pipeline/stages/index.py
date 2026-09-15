@@ -1,4 +1,4 @@
-"""IndexStage — fifth and final stage of the pipeline.
+"""IndexStage — seventh and final stage of the pipeline.
 
 Writes the transcript and analysis summary for a video into the FTS5
 virtual table via the SearchIndex port. This is what makes
@@ -27,7 +27,7 @@ __all__ = ["IndexStage"]
 
 
 class IndexStage:
-    """Fifth stage of the pipeline — populate the FTS5 search index."""
+    """Seventh stage of the pipeline — populate the FTS5 search index."""
 
     name: str = StageName.INDEX.value
 
