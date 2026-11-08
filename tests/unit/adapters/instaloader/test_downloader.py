@@ -426,3 +426,63 @@ class TestInstaLoaderDownloaderOtherMethods:
         result = InstaLoaderDownloader().probe("http://x")
         assert result.status == ProbeStatus.UNSUPPORTED
         assert result.url == "http://x"
+
+
+# ---------------------------------------------------------------------------
+# Anti-bot block detection and fail-fast configuration
+# ---------------------------------------------------------------------------
+
+
+class TestBlockedDetection:
+    @pytest.mark.parametrize(
+        "detail",
+        [
+            "JSON Query to graphql/query: 403 Forbidden when accessing x",
+            '401 Unauthorized - "fail" status, message "Please wait a few minutes '
+            'before you try again."',
+            "429 Too Many Requests",
+            "login_required",
+        ],
+    )
+    def test_block_errors_get_dedicated_message(self, tmp_path: Path, detail: str) -> None:
+        fake_il = MagicMock()
+        fake_il.Instaloader.return_value.context._session = _make_session()
+        fake_il.Post.from_shortcode.side_effect = ConnectionError(detail)
+
+        with (
+            patch.dict(sys.modules, {"instaloader": fake_il}),
+            pytest.raises(IngestError) as info,
+        ):
+            InstaLoaderDownloader().download(
+                "https://www.instagram.com/p/DfeYz3ZlYPk/", str(tmp_path)
+            )
+
+        assert str(info.value).startswith("instagram blocked")
+        assert "vidscope cookies set" in str(info.value)
+        assert info.value.retryable is True
+
+    def test_plain_network_error_keeps_generic_message(self, tmp_path: Path) -> None:
+        fake_il = MagicMock()
+        fake_il.Instaloader.return_value.context._session = _make_session()
+        fake_il.Post.from_shortcode.side_effect = ConnectionError("timeout")
+
+        with (
+            patch.dict(sys.modules, {"instaloader": fake_il}),
+            pytest.raises(IngestError, match="instaloader failed to fetch post"),
+        ):
+            InstaLoaderDownloader().download(
+                "https://www.instagram.com/p/DfeYz3ZlYPk/", str(tmp_path)
+            )
+
+    def test_instaloader_is_built_to_fail_fast(self, tmp_path: Path) -> None:
+        post = _make_post(typename="GraphImage", is_video=False)
+        fake_il = _make_fake_instaloader(post)
+
+        with patch.dict(sys.modules, {"instaloader": fake_il}):
+            InstaLoaderDownloader().download(
+                "https://www.instagram.com/p/DXJXAQkAbYt/", str(tmp_path)
+            )
+
+        kwargs = fake_il.Instaloader.call_args.kwargs
+        assert kwargs["max_connection_attempts"] == 1
+        assert kwargs["request_timeout"] == 20.0

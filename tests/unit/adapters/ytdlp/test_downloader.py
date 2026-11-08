@@ -1662,3 +1662,246 @@ class TestInfoToOutcomeEngagement:
         )
         assert outcome.like_count is None
         assert outcome.comment_count is None
+
+
+# ---------------------------------------------------------------------------
+# Instagram image-only posts: yt-dlp refuses ("No video formats found")
+# but lists the slides, so the adapter downloads them itself.
+# ---------------------------------------------------------------------------
+
+
+class _FakeResponse:
+    def __init__(self, data: bytes, content_type: str = "image/jpeg") -> None:
+        self._data = data
+        self.headers = {"Content-Type": content_type}
+
+    def read(self) -> bytes:
+        return self._data
+
+    def close(self) -> None:
+        pass
+
+
+class FakeImageYoutubeDL:
+    """First call (download=True) refuses; the metadata call lists the slides."""
+
+    def __init__(
+        self,
+        info: dict[str, Any],
+        *,
+        responses: dict[str, _FakeResponse] | None = None,
+        refusal: str = "ERROR: [Instagram] X: No video formats found!",
+    ) -> None:
+        self._info = info
+        self._responses = responses or {}
+        self._refusal = refusal
+        self.options_seen: list[dict[str, Any]] = []
+
+    def factory(self, options: dict[str, Any]) -> FakeImageYoutubeDL:
+        self.options_seen.append(dict(options))
+        return self
+
+    def __enter__(self) -> FakeImageYoutubeDL:
+        return self
+
+    def __exit__(self, *_args: object) -> None:
+        pass
+
+    def extract_info(self, url: str, *, download: bool = True) -> dict[str, Any]:
+        if download:
+            raise DownloadError(self._refusal)
+        return self._info
+
+    def urlopen(self, url: str) -> _FakeResponse:
+        return self._responses.get(url, _FakeResponse(b"", "image/jpeg"))
+
+
+def _carousel_info(urls: list[str]) -> dict[str, Any]:
+    return {
+        "_type": "playlist",
+        "id": "DfeYz3ZlYPk",
+        "title": "Post by someone",
+        "description": "Caption with #claude and @someone",
+        "uploader": "someone",
+        "upload_date": "20261101",
+        "like_count": 12,
+        "entries": [
+            {
+                "id": f"DfeYz3ZlYPk_{i}",
+                "thumbnails": [
+                    {"url": f"{u}?small", "width": 150, "height": 150},
+                    {"url": u, "width": 1080, "height": 1350},
+                ],
+            }
+            for i, u in enumerate(urls)
+        ],
+    }
+
+
+class TestInstagramImageOnlyPost:
+    _URL = "https://www.instagram.com/p/DfeYz3ZlYPk/"
+
+    def _download(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fake: FakeImageYoutubeDL
+    ):
+        _install_fake(monkeypatch, fake.factory)
+        return YtdlpDownloader().download(self._URL, str(tmp_path))
+
+    def test_downloads_every_slide_as_a_carousel(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        urls = ["https://cdn/a.jpg", "https://cdn/b.jpg", "https://cdn/c.jpg"]
+        fake = FakeImageYoutubeDL(
+            _carousel_info(urls),
+            responses={u: _FakeResponse(f"img-{i}".encode()) for i, u in enumerate(urls)},
+        )
+
+        outcome = self._download(monkeypatch, tmp_path, fake)
+
+        assert outcome.media_type.value == "carousel"
+        assert [Path(p).name for p in outcome.carousel_items] == [
+            "slide_0000.jpg",
+            "slide_0001.jpg",
+            "slide_0002.jpg",
+        ]
+        assert Path(outcome.carousel_items[1]).read_bytes() == b"img-1"
+        assert outcome.platform is Platform.INSTAGRAM
+        assert outcome.platform_id == "DfeYz3ZlYPk"
+        assert outcome.author == "someone"
+        assert outcome.description == "Caption with #claude and @someone"
+        assert outcome.like_count == 12
+
+    def test_picks_the_largest_thumbnail(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        big = "https://cdn/big.jpg"
+        fake = FakeImageYoutubeDL(
+            _carousel_info([big]),
+            responses={big: _FakeResponse(b"big-image")},
+        )
+
+        outcome = self._download(monkeypatch, tmp_path, fake)
+
+        assert outcome.media_type.value == "image"
+        assert Path(outcome.media_path).read_bytes() == b"big-image"
+
+    def test_metadata_call_tolerates_missing_formats(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        url = "https://cdn/a.jpg"
+        fake = FakeImageYoutubeDL(
+            _carousel_info([url]), responses={url: _FakeResponse(b"x")}
+        )
+
+        self._download(monkeypatch, tmp_path, fake)
+
+        metadata_options = fake.options_seen[-1]
+        assert metadata_options["ignore_no_formats_error"] is True
+        assert metadata_options["skip_download"] is True
+        assert "format" not in metadata_options
+
+    def test_non_image_responses_are_skipped(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        good, bad = "https://cdn/good.jpg", "https://cdn/bad.jpg"
+        fake = FakeImageYoutubeDL(
+            _carousel_info([bad, good]),
+            responses={
+                bad: _FakeResponse(b"<html>", "text/html"),
+                good: _FakeResponse(b"ok", "image/webp"),
+            },
+        )
+
+        outcome = self._download(monkeypatch, tmp_path, fake)
+
+        assert Path(outcome.media_path).name == "slide_0000.webp"
+
+    def test_no_downloadable_image_reraises_the_original_error(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        fake = FakeImageYoutubeDL(_carousel_info(["https://cdn/a.jpg"]))  # empty bodies
+
+        with pytest.raises(IngestError, match="No video formats found"):
+            self._download(monkeypatch, tmp_path, fake)
+
+    def test_other_platforms_do_not_use_the_image_fallback(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        fake = FakeImageYoutubeDL(_carousel_info(["https://cdn/a.jpg"]))
+        _install_fake(monkeypatch, fake.factory)
+
+        with pytest.raises(IngestError):
+            YtdlpDownloader().download("https://www.tiktok.com/@u/video/1", str(tmp_path))
+
+        assert len(fake.options_seen) == 1  # no second, metadata-only call
+
+
+def _embed_page(slides: list[dict[str, Any]], caption: str = "Hi #ux @tool") -> bytes:
+    import json as _json
+
+    media = {
+        "shortcode": "DfeYz3ZlYPk",
+        "owner": {"username": "uxbrainy"},
+        "taken_at_timestamp": 1_793_000_000,
+        "edge_liked_by": {"count": 293},
+        "edge_media_to_comment": {"count": 4},
+        "edge_media_to_caption": {"edges": [{"node": {"text": caption}}]},
+        "edge_sidecar_to_children": {"edges": [{"node": s} for s in slides]},
+    }
+    context = _json.dumps({"context": {}, "gql_data": {"shortcode_media": media}})
+    page = f'<script>x({{"isSidecar":true,"contextJSON":{_json.dumps(context)}}});</script>'
+    return page.encode()
+
+
+class TestInstagramEmbedFallback:
+    _URL = "https://www.instagram.com/p/DfeYz3ZlYPk/"
+    _EMBED = "https://www.instagram.com/p/DfeYz3ZlYPk/embed/captioned/"
+
+    def _info_without_images(self) -> dict[str, Any]:
+        return {
+            "_type": "playlist",
+            "id": "DfeYz3ZlYPk",
+            "entries": [{"id": "a", "formats": []}, {"id": "b", "formats": []}],
+        }
+
+    def test_reads_slides_from_the_embed_page(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        slides = [
+            {"is_video": False, "display_url": "https://cdn/1.jpg"},
+            {"is_video": True, "display_url": "https://cdn/video-cover.jpg"},
+            {"is_video": False, "display_url": "https://cdn/2.jpg"},
+        ]
+        fake = FakeImageYoutubeDL(
+            self._info_without_images(),
+            responses={
+                self._EMBED: _FakeResponse(_embed_page(slides), "text/html"),
+                "https://cdn/1.jpg": _FakeResponse(b"one"),
+                "https://cdn/2.jpg": _FakeResponse(b"two"),
+            },
+        )
+        _install_fake(monkeypatch, fake.factory)
+
+        outcome = YtdlpDownloader().download(self._URL, str(tmp_path))
+
+        assert outcome.media_type.value == "carousel"
+        assert [Path(p).read_bytes() for p in outcome.carousel_items] == [b"one", b"two"]
+        assert outcome.platform_id == "DfeYz3ZlYPk"
+        assert outcome.author == "uxbrainy"
+        assert outcome.description == "Hi #ux @tool"
+        assert outcome.like_count == 293
+        assert outcome.comment_count == 4
+
+    def test_error_explains_why_the_embed_page_failed(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        fake = FakeImageYoutubeDL(
+            self._info_without_images(),
+            responses={self._EMBED: _FakeResponse(b"<html>login</html>", "text/html")},
+        )
+        _install_fake(monkeypatch, fake.factory)
+
+        with pytest.raises(IngestError) as excinfo:
+            YtdlpDownloader().download(self._URL, str(tmp_path))
+
+        assert "embed page has no media data" in str(excinfo.value)

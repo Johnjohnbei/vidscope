@@ -37,7 +37,11 @@ Design notes
 
 from __future__ import annotations
 
+import itertools
+import json
+import logging
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
@@ -98,6 +102,31 @@ _COOKIE_AUTH_MARKERS: Final[tuple[str, ...]] = (
     "restricted video",
     "age-restricted",
 )
+
+
+_logger = logging.getLogger(__name__)
+
+_EMBED_URL = "https://www.instagram.com/p/{shortcode}/embed/captioned/"
+_SHORTCODE_RE = re.compile(r"instagram\.com/(?:[\w.]+/)?(?:p|reel|reels|tv)/([\w-]+)")
+_EMBED_CONTEXT_MARKER = '"contextJSON":'
+
+# yt-dlp cannot download image-only Instagram posts: it reports one of these
+# messages although the post and the login are fine. The slides are still
+# listed in the metadata, so we fetch them ourselves.
+_NO_VIDEO_MARKERS: Final[tuple[str, ...]] = (
+    "no video formats found",
+    "there is no video in this post",
+)
+
+# Instagram allows at most 20 items per carousel.
+_MAX_SLIDES: Final[int] = 20
+
+_IMAGE_CONTENT_TYPES: Final[dict[str, str]] = {
+    "image/jpeg": ".jpg",
+    "image/jpg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+}
 
 
 class YtdlpDownloader:
@@ -170,9 +199,15 @@ class YtdlpDownloader:
             with yt_dlp.YoutubeDL(options) as ydl:
                 info = ydl.extract_info(url, download=True)
         except DownloadError as exc:
-            raise _translate_download_error(exc, url) from exc
+            slides, reason = self._try_image_slides(url, dest, exc)
+            if slides is not None:
+                return slides
+            raise _with_fallback_note(_translate_download_error(exc, url), reason) from exc
         except ExtractorError as exc:
-            raise _translate_extractor_error(exc, url) from exc
+            slides, reason = self._try_image_slides(url, dest, exc)
+            if slides is not None:
+                return slides
+            raise _with_fallback_note(_translate_extractor_error(exc, url), reason) from exc
         except Exception as exc:
             # Any other exception is unexpected — wrap as a non-retryable
             # IngestError so the runner records it and stops.
@@ -189,6 +224,42 @@ class YtdlpDownloader:
             )
 
         return _info_to_outcome(info, url=url, destination_dir=dest)
+
+    def _try_image_slides(
+        self, url: str, dest: Path, error: Exception
+    ) -> tuple[IngestOutcome | None, str | None]:
+        """Fetch the image slides of an image-only Instagram post.
+
+        Returns ``(outcome, None)`` on success. Otherwise ``(None, reason)``
+        so the caller re-raises the original error, annotated with *reason*
+        (``None`` when the fallback does not apply to this error).
+        """
+        if not _is_instagram_url(url) or not _is_no_video_error(str(error)):
+            return None, None
+
+        options = self._build_options(dest)
+        options["skip_download"] = True
+        options["ignore_no_formats_error"] = True
+        options.pop("format", None)
+
+        try:
+            with yt_dlp.YoutubeDL(options) as ydl:
+                info = ydl.extract_info(url, download=False)
+                if not isinstance(info, dict):
+                    return None, "metadata extraction returned nothing"
+                try:
+                    return _slides_to_outcome(ydl, info, url=url, destination_dir=dest), None
+                except ValueError as first:
+                    # Instagram often omits image URLs from the metadata yt-dlp
+                    # gets for carousels: read them from the public embed page.
+                    try:
+                        return _embed_slides_to_outcome(ydl, url, dest), None
+                    except Exception as second:
+                        detail = f"{type(second).__name__}: {second}"
+                        return None, f"{first} | embed page: {detail}"[:600]
+        except Exception as exc:  # best effort: the caller reports the original error
+            _logger.warning("instagram image fallback failed for %s: %s", url, exc)
+            return None, f"{type(exc).__name__}: {exc}"[:300]
 
     def list_channel_videos(
         self, url: str, *, limit: int = 10
@@ -544,6 +615,249 @@ def _is_permanent_error(message: str) -> bool:
 def _is_cookie_auth_error(message: str) -> bool:
     lowered = message.lower()
     return any(marker in lowered for marker in _COOKIE_AUTH_MARKERS)
+
+
+def _with_fallback_note(error: IngestError, reason: str | None) -> IngestError:
+    """Append why the image-slide fallback failed, keeping the error's type."""
+    if not reason:
+        return error
+    note = f"{error.message} | image fallback: {reason}"
+    error.message = note
+    error.args = (note, *error.args[1:])
+    return error
+
+
+def _describe_images(entry: dict[str, Any], info: dict[str, Any]) -> str:
+    """Short diagnostic of the image-related fields yt-dlp returned."""
+    keys = sorted(k for k in {*entry, *info} if "thumb" in k or "image" in k or "url" in k)
+    return (
+        f"image keys: {keys}; entry thumbnails={str(entry.get('thumbnails'))[:160]!r}; "
+        f"entry thumbnail={str(entry.get('thumbnail'))[:100]!r}; "
+        f"post thumbnails={str(info.get('thumbnails'))[:160]!r}; "
+        f"formats={str(entry.get('formats'))[:80]!r}"
+    )
+
+
+def _is_instagram_url(url: str) -> bool:
+    return "instagram.com" in url.lower()
+
+
+def _is_no_video_error(message: str) -> bool:
+    lowered = message.lower()
+    return any(marker in lowered for marker in _NO_VIDEO_MARKERS)
+
+
+def _best_image_url(entry: dict[str, Any]) -> str | None:
+    """Return the largest image URL listed for one carousel entry."""
+    thumbnails = [
+        t for t in (entry.get("thumbnails") or []) if isinstance(t, dict) and t.get("url")
+    ]
+    if thumbnails:
+        best = max(thumbnails, key=_thumbnail_size)
+        return str(best["url"])
+    return _str_or_none(entry.get("thumbnail"))
+
+
+def _thumbnail_size(thumbnail: dict[str, Any]) -> tuple[int, int]:
+    width = _int_or_none(thumbnail.get("width")) or 0
+    height = _int_or_none(thumbnail.get("height")) or 0
+    return width * height, width
+
+
+def _fetch_slide(ydl: Any, image_url: str) -> tuple[bytes, str] | None:
+    """Download one image through yt-dlp's own session (cookies, headers)."""
+    response = ydl.urlopen(image_url)
+    try:
+        data = response.read()
+        content_type = str(response.headers.get("Content-Type") or "")
+    finally:
+        response.close()
+    content_type = content_type.split(";", maxsplit=1)[0].strip().lower()
+    if not data or (content_type and not content_type.startswith("image/")):
+        return None
+    return data, _IMAGE_CONTENT_TYPES.get(content_type, ".jpg")
+
+
+def _slides_to_outcome(
+    ydl: Any,
+    info: dict[str, Any],
+    *,
+    url: str,
+    destination_dir: Path,
+) -> IngestOutcome:
+    """Download every slide image of an image-only Instagram post.
+
+    Raises ``ValueError`` with a short reason when nothing can be saved.
+    """
+    raw_entries = info.get("entries")
+    entries: list[dict[str, Any]] = (
+        [e for e in itertools.islice(raw_entries, _MAX_SLIDES) if isinstance(e, dict)]
+        if raw_entries is not None
+        else [info]
+    )
+    if not entries:
+        raise ValueError("yt-dlp listed no entries for this post")
+
+    # Playlist-level fields are often absent for carousels: fall back to the
+    # first slide's metadata.
+    merged: dict[str, Any] = dict(entries[0])
+    merged.update({k: v for k, v in info.items() if k != "entries" and v not in (None, "")})
+    raw_id = merged.get("id")
+    if not raw_id:
+        raise ValueError("yt-dlp returned no post id")
+
+    paths: list[Path] = []
+    missing_url = 0
+    refused = 0
+    for entry in entries:
+        image_url = _best_image_url(entry)
+        if image_url is None:
+            missing_url += 1
+            continue
+        fetched = _fetch_slide(ydl, image_url)
+        if fetched is None:
+            refused += 1
+            continue
+        data, extension = fetched
+        path = destination_dir / f"slide_{len(paths):04d}{extension}"
+        path.write_bytes(data)
+        paths.append(path)
+
+    if not paths:
+        raise ValueError(
+            f"no slide image saved ({len(entries)} entries, {missing_url} without "
+            f"image url, {refused} not an image; {_describe_images(entries[0], info)})"
+        )
+
+    media_type = MediaType.CAROUSEL if len(paths) > 1 else MediaType.IMAGE
+    platform = Platform.INSTAGRAM
+    return IngestOutcome(
+        platform=platform,
+        platform_id=PlatformId(str(raw_id)),
+        url=str(merged.get("webpage_url") or url),
+        media_path=str(paths[0]),
+        title=_str_or_none(merged.get("title")),
+        author=_str_or_none(merged.get("uploader") or merged.get("channel")),
+        upload_date=_str_or_none(merged.get("upload_date")),
+        creator_info=_build_creator_info(merged),
+        description=_str_or_none(merged.get("description")),
+        hashtags=_extract_hashtags(merged),
+        mentions=_extract_mentions(merged.get("description"), platform),
+        media_type=media_type,
+        carousel_items=tuple(str(p) for p in paths) if media_type == MediaType.CAROUSEL else (),
+        like_count=_int_or_none(merged.get("like_count")),
+        comment_count=_int_or_none(merged.get("comment_count")),
+    )
+
+
+def _parse_embed_media(page: str) -> dict[str, Any] | None:
+    """Return the ``shortcode_media`` object embedded in an Instagram embed page."""
+    start = page.find(_EMBED_CONTEXT_MARKER)
+    if start < 0:
+        return None
+    try:
+        raw, _ = json.JSONDecoder().raw_decode(page, start + len(_EMBED_CONTEXT_MARKER))
+        context = json.loads(raw)
+    except (ValueError, TypeError):
+        return None
+    gql = context.get("gql_data") if isinstance(context, dict) else None
+    media = gql.get("shortcode_media") if isinstance(gql, dict) else None
+    return media if isinstance(media, dict) else None
+
+
+def _embed_image_url(node: dict[str, Any]) -> str | None:
+    """Best image URL of one embed node (a slide, or the post itself)."""
+    resources = [
+        r for r in (node.get("display_resources") or []) if isinstance(r, dict) and r.get("url")
+    ]
+    display = _str_or_none(node.get("display_url"))
+    if display:
+        return display
+    if resources:
+        best = max(resources, key=lambda r: _int_or_none(r.get("config_width")) or 0)
+        return str(best["url"])
+    return None
+
+
+def _embed_slides_to_outcome(ydl: Any, url: str, destination_dir: Path) -> IngestOutcome:
+    """Download the slides of an Instagram post from its public embed page.
+
+    Raises ``ValueError`` with a short reason when nothing can be saved.
+    """
+    match = _SHORTCODE_RE.search(url)
+    if match is None:
+        raise ValueError("no shortcode in the url")
+    shortcode = match.group(1)
+
+    response = ydl.urlopen(_EMBED_URL.format(shortcode=shortcode))
+    try:
+        page = response.read().decode("utf-8", errors="replace")
+    finally:
+        response.close()
+    media = _parse_embed_media(page)
+    if media is None:
+        raise ValueError("embed page has no media data")
+
+    edges = (media.get("edge_sidecar_to_children") or {}).get("edges") or []
+    nodes = [e["node"] for e in edges if isinstance(e, dict) and isinstance(e.get("node"), dict)]
+    if not nodes:
+        nodes = [media]
+    image_urls = [
+        u for u in (_embed_image_url(n) for n in nodes if not n.get("is_video")) if u
+    ]
+    if not image_urls:
+        raise ValueError(f"embed page lists {len(nodes)} slides but no image url")
+
+    paths: list[Path] = []
+    for image_url in image_urls[:_MAX_SLIDES]:
+        fetched = _fetch_slide(ydl, image_url)
+        if fetched is None:
+            continue
+        data, extension = fetched
+        path = destination_dir / f"slide_{len(paths):04d}{extension}"
+        path.write_bytes(data)
+        paths.append(path)
+    if not paths:
+        raise ValueError(f"none of the {len(image_urls)} slide images could be downloaded")
+
+    caption_edges = (media.get("edge_media_to_caption") or {}).get("edges") or []
+    caption = None
+    if caption_edges and isinstance(caption_edges[0], dict):
+        caption = _str_or_none((caption_edges[0].get("node") or {}).get("text"))
+    username = _str_or_none((media.get("owner") or {}).get("username"))
+    timestamp = _int_or_none(media.get("taken_at_timestamp"))
+    merged: dict[str, Any] = {
+        "id": shortcode,
+        "uploader": username,
+        "channel": username,
+        "description": caption,
+        "like_count": _int_or_none((media.get("edge_liked_by") or {}).get("count")),
+        "comment_count": _int_or_none(
+            (media.get("edge_media_to_comment") or {}).get("count")
+        ),
+    }
+    if timestamp:
+        merged["upload_date"] = datetime.fromtimestamp(timestamp, tz=UTC).strftime("%Y%m%d")
+
+    media_type = MediaType.CAROUSEL if len(paths) > 1 else MediaType.IMAGE
+    platform = Platform.INSTAGRAM
+    return IngestOutcome(
+        platform=platform,
+        platform_id=PlatformId(shortcode),
+        url=url,
+        media_path=str(paths[0]),
+        title=f"Post by {username}" if username else None,
+        author=username,
+        upload_date=_str_or_none(merged.get("upload_date")),
+        creator_info=_build_creator_info(merged),
+        description=caption,
+        hashtags=_extract_hashtags(merged),
+        mentions=_extract_mentions(caption, platform),
+        media_type=media_type,
+        carousel_items=tuple(str(p) for p in paths) if media_type == MediaType.CAROUSEL else (),
+        like_count=_int_or_none(merged.get("like_count")),
+        comment_count=_int_or_none(merged.get("comment_count")),
+    )
 
 
 def _translate_probe_error(

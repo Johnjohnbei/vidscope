@@ -344,3 +344,72 @@ class TestPlatformRoutingDownloaderDelegation:
         assert result is probe
         ytdlp.probe.assert_called_once_with(_INSTAGRAM_URL)
         instaloader.probe.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# PlatformRoutingDownloader — instaloader blocked by Instagram (401/403/429)
+# ---------------------------------------------------------------------------
+
+
+class TestPlatformRoutingDownloaderBlocked:
+    _URL = "https://www.instagram.com/p/DfeYz3ZlYPk/"
+
+    @staticmethod
+    def _blocked() -> IngestError:
+        return IngestError(
+            "instagram blocked: instaloader was refused for post 'X'", retryable=True
+        )
+
+    def test_blocked_error_falls_back_to_ytdlp(self, tmp_path) -> None:
+        fallback_result = _outcome(media_path="/ytdlp.mp4", media_type=MediaType.VIDEO)
+        instaloader = _make_downloader(download_raise=self._blocked())
+        ytdlp = _make_downloader(download_return=fallback_result)
+
+        result = PlatformRoutingDownloader(ytdlp=ytdlp, instaloader=instaloader).download(
+            self._URL, str(tmp_path)
+        )
+
+        assert result is fallback_result
+        ytdlp.download.assert_called_once_with(self._URL, str(tmp_path))
+
+    def test_blocked_and_ytdlp_failure_keeps_both_reasons(self, tmp_path) -> None:
+        instaloader = _make_downloader(download_raise=self._blocked())
+        ytdlp = _make_downloader(
+            download_raise=IngestError("There is no video in this post", retryable=False)
+        )
+
+        with pytest.raises(IngestError) as info:
+            PlatformRoutingDownloader(ytdlp=ytdlp, instaloader=instaloader).download(
+                self._URL, str(tmp_path)
+            )
+
+        message = str(info.value)
+        assert "no video in this post" in message
+        assert "instagram blocked" in message
+        assert info.value.retryable is False
+
+    def test_specialised_ytdlp_error_type_is_preserved(self, tmp_path) -> None:
+        from vidscope.domain import CookieAuthError
+
+        instaloader = _make_downloader(download_raise=self._blocked())
+        ytdlp = _make_downloader(
+            download_raise=CookieAuthError("cookies expired", url=self._URL)
+        )
+
+        with pytest.raises(CookieAuthError):
+            PlatformRoutingDownloader(ytdlp=ytdlp, instaloader=instaloader).download(
+                self._URL, str(tmp_path)
+            )
+
+    def test_unrelated_retryable_error_still_reraised(self, tmp_path) -> None:
+        exc = IngestError("instaloader failed to fetch post 'X': timeout", retryable=True)
+        instaloader = _make_downloader(download_raise=exc)
+        ytdlp = _make_downloader()
+
+        with pytest.raises(IngestError) as info:
+            PlatformRoutingDownloader(ytdlp=ytdlp, instaloader=instaloader).download(
+                self._URL, str(tmp_path)
+            )
+
+        assert info.value is exc
+        ytdlp.download.assert_not_called()

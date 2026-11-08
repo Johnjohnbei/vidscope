@@ -24,6 +24,27 @@ __all__ = ["InstaLoaderDownloader"]
 
 _SHORTCODE_RE = re.compile(r"instagram\.com/(?:p|reel|tv)/([A-Za-z0-9_-]+)")
 
+# Substrings (lowercase) that identify an Instagram anti-bot block rather than a
+# plain network hiccup: 401/403/429 on the GraphQL endpoint, the "wait a few
+# minutes" throttle message, login walls and checkpoints.
+_BLOCK_MARKERS: tuple[str, ...] = (
+    "401",
+    "403",
+    "429",
+    "please wait a few minutes",
+    "login_required",
+    "login required",
+    "checkpoint",
+)
+
+# Stable prefix matched by PlatformRoutingDownloader to trigger the yt-dlp fallback.
+BLOCKED_MESSAGE_PREFIX = "instagram blocked"
+
+# Fail fast: instaloader retries forever by default, which keeps hammering a
+# throttled endpoint and prolongs the block. One attempt, bounded wait.
+_MAX_CONNECTION_ATTEMPTS = 1
+_REQUEST_TIMEOUT_SECONDS = 20.0
+
 
 class InstaLoaderDownloader:
     """Downloader backed by instaloader for Instagram image posts/carousels.
@@ -73,6 +94,8 @@ class InstaLoaderDownloader:
             download_comments=False,
             save_metadata=False,
             post_metadata_txt_pattern="",
+            max_connection_attempts=_MAX_CONNECTION_ATTEMPTS,
+            request_timeout=_REQUEST_TIMEOUT_SECONDS,
         )
 
         if self._cookies_file is not None:
@@ -81,6 +104,14 @@ class InstaLoaderDownloader:
         try:
             post = instaloader.Post.from_shortcode(L.context, shortcode)
         except Exception as exc:
+            if _is_blocked(exc):
+                raise IngestError(
+                    f"{BLOCKED_MESSAGE_PREFIX}: instaloader was refused for post "
+                    f"{shortcode!r}. Wait a few minutes, or refresh your cookies "
+                    f"with 'vidscope cookies set <cookies.txt>'. Detail: {exc}",
+                    cause=exc,
+                    retryable=True,
+                ) from exc
             raise IngestError(
                 f"instaloader failed to fetch post {shortcode!r}: {exc}",
                 retryable=True,
@@ -141,6 +172,12 @@ def _extract_shortcode(url: str) -> str:
             retryable=False,
         )
     return m.group(1)
+
+
+def _is_blocked(exc: BaseException) -> bool:
+    """Return True when *exc* looks like an Instagram anti-bot refusal."""
+    text = str(exc).lower()
+    return any(marker in text for marker in _BLOCK_MARKERS)
 
 
 def _load_netscape_cookies(L: Any, cookies_file: Path) -> None:

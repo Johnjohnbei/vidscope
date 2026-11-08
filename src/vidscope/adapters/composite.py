@@ -106,6 +106,11 @@ class PlatformRoutingDownloader:
     _INSTAGRAM_FALLBACK_MARKERS: Final[tuple[str, ...]] = (
         "no downloadable images found",
     )
+    # Anti-bot block reported by instaloader (401/403/429, throttle, login wall).
+    # Unlike the marker above this is retryable, but yt-dlp (with cookies) is
+    # still worth one attempt before giving up. Kept as a plain string so this
+    # module never imports the instaloader adapter.
+    _INSTAGRAM_BLOCKED_MARKER: Final[str] = "instagram blocked"
 
     def __init__(self, *, ytdlp: Downloader, instaloader: Downloader) -> None:
         self._ytdlp = ytdlp
@@ -116,12 +121,32 @@ class PlatformRoutingDownloader:
             try:
                 return self._instaloader.download(url, destination_dir)
             except IngestError as exc:
+                message = str(exc).lower()
                 if not exc.retryable and any(
-                    m in str(exc).lower() for m in self._INSTAGRAM_FALLBACK_MARKERS
+                    m in message for m in self._INSTAGRAM_FALLBACK_MARKERS
                 ):
                     return self._ytdlp.download(url, destination_dir)
+                if self._INSTAGRAM_BLOCKED_MARKER in message:
+                    return self._download_after_block(url, destination_dir, exc)
                 raise
         return self._ytdlp.download(url, destination_dir)
+
+    def _download_after_block(
+        self, url: str, destination_dir: str, blocked: IngestError
+    ) -> IngestOutcome:
+        """Try yt-dlp once after instaloader was blocked, keep both reasons."""
+        try:
+            return self._ytdlp.download(url, destination_dir)
+        except IngestError as second:
+            if type(second) is not IngestError:
+                # Keep specialised errors (e.g. CookieAuthError): the CLI shows
+                # targeted remediation for them.
+                raise second from blocked
+            raise IngestError(
+                f"{second} | first attempt: {blocked}",
+                cause=second,
+                retryable=second.retryable,
+            ) from blocked
 
     def list_channel_videos(
         self, url: str, *, limit: int = 10
