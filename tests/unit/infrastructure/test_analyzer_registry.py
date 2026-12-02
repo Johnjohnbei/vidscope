@@ -204,6 +204,7 @@ class TestBuildOpenAIAnalyzer:
         assert "platform.openai.com" in str(exc_info.value)
 
 
+# Anthropic has the same three checks in its own class below, with its tier pinned.
 @pytest.mark.parametrize(
     ("name", "prefix", "module"),
     [
@@ -211,10 +212,9 @@ class TestBuildOpenAIAnalyzer:
         ("nvidia", "VIDSCOPE_NVIDIA", nvidia_build),
         ("openrouter", "VIDSCOPE_OPENROUTER", openrouter),
         ("openai", "VIDSCOPE_OPENAI", openai),
-        ("anthropic", "VIDSCOPE_ANTHROPIC", anthropic),
     ],
 )
-def test_the_default_model_is_the_adapter_s_own(
+def test_the_model_is_the_adapter_default_unless_the_env_names_one(
     monkeypatch: pytest.MonkeyPatch, name: str, prefix: str, module: ModuleType
 ) -> None:
     # One default per provider, owned by its adapter: the registry used to carry a second copy
@@ -223,6 +223,16 @@ def test_the_default_model_is_the_adapter_s_own(
     assert vars(build_analyzer(name))["_model"] == module.DEFAULT_MODEL
     monkeypatch.setenv(f"{prefix}_MODEL", "   ")
     assert vars(build_analyzer(name))["_model"] == module.DEFAULT_MODEL
+    monkeypatch.setenv(f"{prefix}_MODEL", " some-other-model ")
+    assert vars(build_analyzer(name))["_model"] == "some-other-model"
+
+
+@pytest.mark.parametrize("module", [groq, nvidia_build, openrouter, openai, anthropic])
+@pytest.mark.parametrize("doc", ["README.md", "docs/analyzers.md"])
+def test_the_docs_name_the_default_the_code_runs(module: ModuleType, doc: str) -> None:
+    # Both provider tables copy each default: one changed in the adapter alone fails here
+    text = (Path(__file__).resolve().parents[3] / doc).read_text(encoding="utf-8")
+    assert f"`{module.DEFAULT_MODEL}`" in text
 
 
 class TestBuildAnthropicAnalyzer:

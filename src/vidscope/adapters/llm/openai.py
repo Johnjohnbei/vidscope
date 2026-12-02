@@ -5,8 +5,8 @@ OpenAI exposes the canonical chat-completion endpoint:
 
 API keys start with ``sk-`` and are issued at platform.openai.com.
 New accounts get a small amount of free credits, after which usage
-is pay-per-token. The default model is ``gpt-4o-mini`` — OpenAI's
-cheapest production model, suitable for short transcript analysis.
+is pay-per-token. The default model (``DEFAULT_MODEL`` below) is a small,
+cheap one, enough for short transcript analysis.
 
 The shared helper :func:`vidscope.adapters.llm._base.run_openai_compatible`
 does the network work — this file is the canonical example of "the

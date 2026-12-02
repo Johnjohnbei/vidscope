@@ -227,11 +227,18 @@ new LLM provider, you need exactly:
 
 1. A new file at `src/vidscope/adapters/llm/<name>.py` containing a class
    that implements the `Analyzer` Protocol (`provider_name` property +
-   `analyze(transcript) -> Analysis` method).
+   `analyze(transcript) -> Analysis` method). It exports `DEFAULT_MODEL`,
+   the only place the provider's default model is written.
 2. A factory function in `src/vidscope/infrastructure/analyzer_registry.py`
    that reads the env vars, validates the API key, and constructs the adapter.
+   Its model fallback is the adapter's `DEFAULT_MODEL`, imported, never a
+   literal of its own.
 3. A test file at `tests/unit/adapters/llm/test_<name>.py` using
    `httpx.MockTransport`.
+4. A row in the provider tables of `README.md` and of this file, and the
+   provider added to the two parametrized tests of
+   `tests/unit/infrastructure/test_analyzer_registry.py`: they hold the
+   fallback and compare both tables to `DEFAULT_MODEL`.
 
 For OpenAI-compatible endpoints (anything that exposes `POST /chat/completions`
 with the OpenAI request schema), the existing

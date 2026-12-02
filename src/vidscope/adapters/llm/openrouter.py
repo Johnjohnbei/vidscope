@@ -6,7 +6,7 @@ endpoint for hundreds of LLM providers:
 
 Free tier: 50 model API requests per day with no credits, 1000/day
 once at least 10 credits have been purchased. 29 models tagged
-``:free`` (e.g. ``meta-llama/llama-3.3-70b-instruct:free``).
+``:free``; ``DEFAULT_MODEL`` below is one of them.
 
 OpenRouter supports two optional headers (``HTTP-Referer`` and
 ``X-Title``) that surface your app on the OpenRouter leaderboards.
