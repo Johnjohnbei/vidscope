@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
 from vidscope.adapters.heuristic import HeuristicAnalyzer, HeuristicAnalyzerV2, StubAnalyzer
+from vidscope.adapters.llm import anthropic, groq, nvidia_build, openai, openrouter
 from vidscope.adapters.llm.anthropic import DEFAULT_MODEL, AnthropicAnalyzer
 from vidscope.adapters.llm.groq import GroqAnalyzer
 from vidscope.adapters.llm.nvidia_build import NvidiaBuildAnalyzer
@@ -120,7 +122,7 @@ class TestBuildGroqAnalyzer:
     ) -> None:
         monkeypatch.setenv("VIDSCOPE_GROQ_API_KEY", "fake-test-key")
         monkeypatch.delenv("VIDSCOPE_GROQ_MODEL", raising=False)
-        # Should not raise — default model is hard-coded in the registry
+        # Should not raise: the adapter owns the default model
         analyzer = build_analyzer("groq")
         assert isinstance(analyzer, GroqAnalyzer)
 
@@ -200,6 +202,27 @@ class TestBuildOpenAIAnalyzer:
         with pytest.raises(ConfigError) as exc_info:
             build_analyzer("openai")
         assert "platform.openai.com" in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    ("name", "prefix", "module"),
+    [
+        ("groq", "VIDSCOPE_GROQ", groq),
+        ("nvidia", "VIDSCOPE_NVIDIA", nvidia_build),
+        ("openrouter", "VIDSCOPE_OPENROUTER", openrouter),
+        ("openai", "VIDSCOPE_OPENAI", openai),
+        ("anthropic", "VIDSCOPE_ANTHROPIC", anthropic),
+    ],
+)
+def test_the_default_model_is_the_adapter_s_own(
+    monkeypatch: pytest.MonkeyPatch, name: str, prefix: str, module: ModuleType
+) -> None:
+    # One default per provider, owned by its adapter: the registry used to carry a second copy
+    monkeypatch.setenv(f"{prefix}_API_KEY", "fake-test-key")
+    monkeypatch.delenv(f"{prefix}_MODEL", raising=False)
+    assert vars(build_analyzer(name))["_model"] == module.DEFAULT_MODEL
+    monkeypatch.setenv(f"{prefix}_MODEL", "   ")
+    assert vars(build_analyzer(name))["_model"] == module.DEFAULT_MODEL
 
 
 class TestBuildAnthropicAnalyzer:

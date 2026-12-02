@@ -33,9 +33,13 @@ from vidscope.adapters.config import YamlTaxonomy
 from vidscope.adapters.heuristic import HeuristicAnalyzer, HeuristicAnalyzerV2, StubAnalyzer
 from vidscope.adapters.llm.anthropic import DEFAULT_MODEL as _DEFAULT_ANTHROPIC_MODEL
 from vidscope.adapters.llm.anthropic import AnthropicAnalyzer
+from vidscope.adapters.llm.groq import DEFAULT_MODEL as _DEFAULT_GROQ_MODEL
 from vidscope.adapters.llm.groq import GroqAnalyzer
+from vidscope.adapters.llm.nvidia_build import DEFAULT_MODEL as _DEFAULT_NVIDIA_MODEL
 from vidscope.adapters.llm.nvidia_build import NvidiaBuildAnalyzer
+from vidscope.adapters.llm.openai import DEFAULT_MODEL as _DEFAULT_OPENAI_MODEL
 from vidscope.adapters.llm.openai import OpenAIAnalyzer
+from vidscope.adapters.llm.openrouter import DEFAULT_MODEL as _DEFAULT_OPENROUTER_MODEL
 from vidscope.adapters.llm.openrouter import OpenRouterAnalyzer
 from vidscope.domain.errors import AnalysisError, ConfigError
 from vidscope.ports import Analyzer
@@ -44,24 +48,20 @@ __all__ = ["KNOWN_ANALYZERS", "build_analyzer"]
 
 
 # ---------------------------------------------------------------------------
-# Per-provider env-var conventions and defaults
+# Per-provider env-var conventions (each default model is owned by its adapter)
 # ---------------------------------------------------------------------------
 
 _ENV_GROQ_API_KEY = "VIDSCOPE_GROQ_API_KEY"
 _ENV_GROQ_MODEL = "VIDSCOPE_GROQ_MODEL"
-_DEFAULT_GROQ_MODEL = "llama-3.1-8b-instant"
 
 _ENV_NVIDIA_API_KEY = "VIDSCOPE_NVIDIA_API_KEY"
 _ENV_NVIDIA_MODEL = "VIDSCOPE_NVIDIA_MODEL"
-_DEFAULT_NVIDIA_MODEL = "meta/llama-3.1-8b-instruct"
 
 _ENV_OPENROUTER_API_KEY = "VIDSCOPE_OPENROUTER_API_KEY"
 _ENV_OPENROUTER_MODEL = "VIDSCOPE_OPENROUTER_MODEL"
-_DEFAULT_OPENROUTER_MODEL = "meta-llama/llama-3.3-70b-instruct:free"
 
 _ENV_OPENAI_API_KEY = "VIDSCOPE_OPENAI_API_KEY"
 _ENV_OPENAI_MODEL = "VIDSCOPE_OPENAI_MODEL"
-_DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
 
 _ENV_ANTHROPIC_API_KEY = "VIDSCOPE_ANTHROPIC_API_KEY"
 _ENV_ANTHROPIC_MODEL = "VIDSCOPE_ANTHROPIC_MODEL"

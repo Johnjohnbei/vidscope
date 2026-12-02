@@ -22,11 +22,12 @@ from vidscope.adapters.llm._base import (
 )
 from vidscope.domain import Analysis, AnalysisError, Transcript
 
-__all__ = ["NvidiaBuildAnalyzer"]
+__all__ = ["DEFAULT_MODEL", "NvidiaBuildAnalyzer"]
 
 
 _DEFAULT_BASE_URL = "https://integrate.api.nvidia.com/v1"
-_DEFAULT_MODEL = "meta/llama-3.1-8b-instruct"
+# The only place this default is written: the analyzer registry imports it.
+DEFAULT_MODEL = "meta/llama-3.1-8b-instruct"
 _PROVIDER_NAME = "nvidia"
 
 
@@ -37,7 +38,7 @@ class NvidiaBuildAnalyzer:
         self,
         *,
         api_key: str,
-        model: str = _DEFAULT_MODEL,
+        model: str = DEFAULT_MODEL,
         base_url: str = _DEFAULT_BASE_URL,
         timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
         client: httpx.Client | None = None,

@@ -23,11 +23,12 @@ from vidscope.adapters.llm._base import (
 )
 from vidscope.domain import Analysis, AnalysisError, Transcript
 
-__all__ = ["OpenAIAnalyzer"]
+__all__ = ["DEFAULT_MODEL", "OpenAIAnalyzer"]
 
 
 _DEFAULT_BASE_URL = "https://api.openai.com/v1"
-_DEFAULT_MODEL = "gpt-4o-mini"
+# The only place this default is written: the analyzer registry imports it.
+DEFAULT_MODEL = "gpt-4o-mini"
 _PROVIDER_NAME = "openai"
 
 
@@ -38,7 +39,7 @@ class OpenAIAnalyzer:
         self,
         *,
         api_key: str,
-        model: str = _DEFAULT_MODEL,
+        model: str = DEFAULT_MODEL,
         base_url: str = _DEFAULT_BASE_URL,
         timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
         client: httpx.Client | None = None,
