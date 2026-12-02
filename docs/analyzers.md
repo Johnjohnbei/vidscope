@@ -21,7 +21,7 @@ database carries a different `provider` field.
 | `nvidia`     | **free tier** | `VIDSCOPE_NVIDIA_API_KEY`        | `meta/llama-3.1-8b-instruct`                   | <https://build.nvidia.com>                          |
 | `openrouter` | **free tier** | `VIDSCOPE_OPENROUTER_API_KEY`    | `meta-llama/llama-3.3-70b-instruct:free`       | <https://openrouter.ai>                             |
 | `openai`     | paid (with starter credits) | `VIDSCOPE_OPENAI_API_KEY` | `gpt-4o-mini`                                  | <https://platform.openai.com>                       |
-| `anthropic`  | paid          | `VIDSCOPE_ANTHROPIC_API_KEY`     | `claude-haiku-4-5`                             | <https://console.anthropic.com>                     |
+| `anthropic`  | paid          | `VIDSCOPE_ANTHROPIC_API_KEY`     | `claude-haiku-5-5`                             | <https://console.anthropic.com>                     |
 
 Each provider also accepts a `VIDSCOPE_<PROVIDER>_MODEL` env var to
 override the default model.
@@ -169,8 +169,10 @@ vidscope add https://www.youtube.com/shorts/abc123
 Haiku 4.5 is Anthropic's cheapest model and is well-suited to short
 transcripts.
 
-**Default model**: `claude-haiku-4-5`. Override with `VIDSCOPE_ANTHROPIC_MODEL`,
-e.g. `claude-sonnet-4-6` for higher quality.
+**Default model**: `claude-haiku-5-5`, written once in
+`src/vidscope/adapters/llm/anthropic.py` (`DEFAULT_MODEL`). Override with
+`VIDSCOPE_ANTHROPIC_MODEL`, e.g. `claude-sonnet-5-5` for higher quality. The
+request sends no `temperature`: Claude 5 models reject any non-default value.
 
 **Important — native API, not the compatibility layer**: VidScope's
 `AnthropicAnalyzer` targets Anthropic's native `/v1/messages` endpoint,

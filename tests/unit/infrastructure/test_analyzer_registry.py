@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from vidscope.adapters.heuristic import HeuristicAnalyzer, HeuristicAnalyzerV2, StubAnalyzer
-from vidscope.adapters.llm.anthropic import AnthropicAnalyzer
+from vidscope.adapters.llm.anthropic import DEFAULT_MODEL, AnthropicAnalyzer
 from vidscope.adapters.llm.groq import GroqAnalyzer
 from vidscope.adapters.llm.nvidia_build import NvidiaBuildAnalyzer
 from vidscope.adapters.llm.openai import OpenAIAnalyzer
@@ -213,6 +213,21 @@ class TestBuildAnthropicAnalyzer:
         analyzer = build_analyzer("anthropic")
         assert isinstance(analyzer, AnthropicAnalyzer)
         assert analyzer.provider_name == "anthropic"
+
+    def test_model_is_the_adapter_default_unless_the_env_names_one(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # One default, owned by the adapter: the registry used to carry its own copy
+        monkeypatch.setenv("VIDSCOPE_ANTHROPIC_API_KEY", "sk-ant-fake")
+        monkeypatch.delenv("VIDSCOPE_ANTHROPIC_MODEL", raising=False)
+        default = build_analyzer("anthropic")
+        assert isinstance(default, AnthropicAnalyzer)
+        assert default._model == DEFAULT_MODEL == "claude-haiku-5-5"
+
+        monkeypatch.setenv("VIDSCOPE_ANTHROPIC_MODEL", "claude-sonnet-5-5")
+        named = build_analyzer("anthropic")
+        assert isinstance(named, AnthropicAnalyzer)
+        assert named._model == "claude-sonnet-5-5"
 
     def test_error_message_mentions_console_anthropic(
         self, monkeypatch: pytest.MonkeyPatch

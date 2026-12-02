@@ -31,6 +31,7 @@ from typing import Final
 
 from vidscope.adapters.config import YamlTaxonomy
 from vidscope.adapters.heuristic import HeuristicAnalyzer, HeuristicAnalyzerV2, StubAnalyzer
+from vidscope.adapters.llm.anthropic import DEFAULT_MODEL as _DEFAULT_ANTHROPIC_MODEL
 from vidscope.adapters.llm.anthropic import AnthropicAnalyzer
 from vidscope.adapters.llm.groq import GroqAnalyzer
 from vidscope.adapters.llm.nvidia_build import NvidiaBuildAnalyzer
@@ -64,7 +65,6 @@ _DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
 
 _ENV_ANTHROPIC_API_KEY = "VIDSCOPE_ANTHROPIC_API_KEY"
 _ENV_ANTHROPIC_MODEL = "VIDSCOPE_ANTHROPIC_MODEL"
-_DEFAULT_ANTHROPIC_MODEL = "claude-haiku-4-5"
 
 
 def _build_groq() -> Analyzer:

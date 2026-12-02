@@ -132,7 +132,7 @@ VidScope ships with two zero-cost defaults and five LLM providers. Switch via `V
 | `nvidia` | free tier | `VIDSCOPE_NVIDIA_API_KEY` | `meta/llama-3.1-8b-instruct` |
 | `openrouter` | free tier | `VIDSCOPE_OPENROUTER_API_KEY` | `meta-llama/llama-3.3-70b-instruct:free` |
 | `openai` | paid (starter credits) | `VIDSCOPE_OPENAI_API_KEY` | `gpt-4o-mini` |
-| `anthropic` | paid | `VIDSCOPE_ANTHROPIC_API_KEY` | `claude-haiku-4-5` |
+| `anthropic` | paid | `VIDSCOPE_ANTHROPIC_API_KEY` | `claude-haiku-5-5` |
 
 Each provider lives in `src/vidscope/adapters/llm/<name>.py` behind the `llm-never-imports-other-adapters` import-linter contract — adding a new one is one file + one factory + one test file. Full guide in [docs/analyzers.md](docs/analyzers.md).
 

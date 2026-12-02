@@ -9,7 +9,10 @@ has a different shape from OpenAI's chat-completion endpoint:
   asking the model to output JSON in the prompt and parsing it
   defensively
 - Response is ``content: [{type: 'text', text: '...'}]`` instead of
-  ``choices: [{message: {content: '...'}}]``
+  ``choices: [{message: {content: '...'}}]``; since Claude 5 it can
+  begin with ``thinking`` blocks, so the answer is read by block type
+- No ``temperature``: Claude 5 answers 400 to any non-default value
+- A declined request is a 200 with ``stop_reason: "refusal"``
 - Auth uses ``x-api-key`` header (not ``Authorization: Bearer``)
 - Requires ``anthropic-version`` header
 
@@ -43,14 +46,23 @@ from vidscope.adapters.llm._base import (
 )
 from vidscope.domain import Analysis, AnalysisError, Transcript
 
-__all__ = ["AnthropicAnalyzer"]
+__all__ = ["DEFAULT_MODEL", "AnthropicAnalyzer"]
 
 
 _DEFAULT_BASE_URL = "https://api.anthropic.com/v1"
-_DEFAULT_MODEL = "claude-haiku-4-5"
+# The only place the default Claude model is written: the analyzer registry
+# imports it. Reading a transcript into a JSON verdict is extraction, the job
+# of the Haiku tier. ``VIDSCOPE_ANTHROPIC_MODEL`` overrides it without a release.
+DEFAULT_MODEL = "claude-haiku-5-5"
 _DEFAULT_API_VERSION = "2023-06-01"
 _PROVIDER_NAME = "anthropic"
-_MAX_TOKENS = 512
+# Claude 5 thinks by default and thinking counts toward ``max_tokens``; its
+# tokenizer also spends about 30% more tokens on the same text. 512 fitted the
+# JSON answer alone and would now cut it.
+# ponytail: no ``output_config.effort`` is sent, so an older model set through
+# VIDSCOPE_ANTHROPIC_MODEL keeps working (effort errors on Haiku 4.5). Send
+# ``{"effort": "low"}`` if the thinking cost ever shows on the bill.
+_MAX_TOKENS = 2048
 
 
 class AnthropicAnalyzer:
@@ -60,7 +72,7 @@ class AnthropicAnalyzer:
         self,
         *,
         api_key: str,
-        model: str = _DEFAULT_MODEL,
+        model: str = DEFAULT_MODEL,
         base_url: str = _DEFAULT_BASE_URL,
         api_version: str = _DEFAULT_API_VERSION,
         timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
@@ -98,7 +110,6 @@ class AnthropicAnalyzer:
         body: dict[str, Any] = {
             "model": self._model,
             "max_tokens": _MAX_TOKENS,
-            "temperature": 0.2,
             "system": system_text,
             "messages": user_messages,
         }
@@ -130,6 +141,21 @@ class AnthropicAnalyzer:
                 retryable=False,
             ) from exc
 
+        # Claude 5 safety classifiers decline with a 200 and no text: say so,
+        # instead of reporting a response with no content.
+        stop_reason = payload.get("stop_reason")
+        if stop_reason == "refusal":
+            category = (payload.get("stop_details") or {}).get("category", "unknown")
+            raise AnalysisError(
+                f"anthropic declined the request (category: {category})",
+                retryable=False,
+            )
+        if stop_reason == "max_tokens":
+            raise AnalysisError(
+                f"anthropic response cut at max_tokens={_MAX_TOKENS}",
+                retryable=False,
+            )
+
         content_blocks = payload.get("content") or []
         if not isinstance(content_blocks, list) or not content_blocks:
             raise AnalysisError(
@@ -137,8 +163,8 @@ class AnthropicAnalyzer:
                 retryable=False,
             )
 
-        # Anthropic content is a list of typed blocks; we want the
-        # first text block. Other types (tool_use, image) are skipped.
+        # Anthropic content is a list of typed blocks; we want the text
+        # blocks. Other types (thinking, tool_use, image) are skipped.
         text_chunks: list[str] = []
         for block in content_blocks:
             if isinstance(block, dict) and block.get("type") == "text":

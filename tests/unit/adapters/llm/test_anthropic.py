@@ -37,7 +37,7 @@ def _anthropic_response(parsed: dict[str, Any]) -> dict[str, Any]:
         "id": "msg_fake",
         "type": "message",
         "role": "assistant",
-        "model": "claude-haiku-4-5",
+        "model": "claude-haiku-5-5",
         "content": [
             {"type": "text", "text": json.dumps(parsed)},
         ],
@@ -223,6 +223,38 @@ class TestAnalyzeHappyPath:
         result = analyzer.analyze(_transcript())
         assert result.score == 60.0
 
+    def test_default_request_is_one_claude_5_accepts(self) -> None:
+        # Haiku 5.5 answers 400 to a non-default temperature, and thinks
+        # inside max_tokens: the JSON answer alone no longer fits in 512.
+        captured: dict[str, Any] = {}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            captured["body"] = json.loads(request.content)
+            return httpx.Response(200, json=_anthropic_response({"score": 50}))
+
+        analyzer = AnthropicAnalyzer(api_key="sk-ant-x", client=_client(handler))
+        analyzer.analyze(_transcript())
+
+        assert captured["body"]["model"] == "claude-haiku-5-5"
+        assert not {"temperature", "top_p", "top_k"} & captured["body"].keys()
+        assert captured["body"]["max_tokens"] >= 2048
+
+    def test_reads_the_answer_behind_a_thinking_block(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json={
+                    "stop_reason": "end_turn",
+                    "content": [
+                        {"type": "thinking", "thinking": "", "signature": "sig"},
+                        {"type": "text", "text": '{"score": 70}'},
+                    ],
+                },
+            )
+
+        analyzer = AnthropicAnalyzer(api_key="sk-ant-x", client=_client(handler))
+        assert analyzer.analyze(_transcript()).score == 70.0
+
 
 # ---------------------------------------------------------------------------
 # Error paths
@@ -286,6 +318,36 @@ class TestAnalyzeErrors:
 
         analyzer = AnthropicAnalyzer(api_key="sk-ant-x", client=_client(handler))
         with pytest.raises(AnalysisError, match="text blocks"):
+            analyzer.analyze(_transcript())
+
+    def test_declined_request_names_the_refusal(self) -> None:
+        # A refusal is a 200 with no text: it must not read as "missing content"
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json={
+                    "stop_reason": "refusal",
+                    "stop_details": {"category": "general_harms"},
+                    "content": [],
+                },
+            )
+
+        analyzer = AnthropicAnalyzer(api_key="sk-ant-x", client=_client(handler))
+        with pytest.raises(AnalysisError, match=r"declined.*general_harms"):
+            analyzer.analyze(_transcript())
+
+    def test_answer_cut_by_max_tokens_says_so(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json={
+                    "stop_reason": "max_tokens",
+                    "content": [{"type": "thinking", "thinking": "", "signature": "s"}],
+                },
+            )
+
+        analyzer = AnthropicAnalyzer(api_key="sk-ant-x", client=_client(handler))
+        with pytest.raises(AnalysisError, match="max_tokens"):
             analyzer.analyze(_transcript())
 
     def test_text_block_with_malformed_json_raises(self) -> None:
