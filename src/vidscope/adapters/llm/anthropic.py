@@ -43,6 +43,7 @@ from vidscope.adapters.llm._base import (
     call_with_retry,
     make_analysis,
     parse_llm_json,
+    response_json_object,
 )
 from vidscope.domain import Analysis, AnalysisError, Transcript
 
@@ -132,20 +133,15 @@ class AnthropicAnalyzer:
             if self._client is None:
                 client.close()
 
-        try:
-            payload = response.json()
-        except ValueError as exc:
-            raise AnalysisError(
-                f"anthropic returned non-JSON response: {response.text[:200]}",
-                cause=exc,
-                retryable=False,
-            ) from exc
+        payload = response_json_object(response, _PROVIDER_NAME)
 
         # Claude 5 safety classifiers decline with a 200 and no text: say so,
         # instead of reporting a response with no content.
         stop_reason = payload.get("stop_reason")
         if stop_reason == "refusal":
-            category = (payload.get("stop_details") or {}).get("category", "unknown")
+            details = payload.get("stop_details")
+            category = details.get("category") if isinstance(details, dict) else None
+            category = category or "unknown"
             raise AnalysisError(
                 f"anthropic declined the request (category: {category})",
                 retryable=False,
@@ -168,8 +164,8 @@ class AnthropicAnalyzer:
         text_chunks: list[str] = []
         for block in content_blocks:
             if isinstance(block, dict) and block.get("type") == "text":
-                text = block.get("text") or ""
-                if text:
+                text = block.get("text")
+                if isinstance(text, str) and text:
                     text_chunks.append(text)
 
         if not text_chunks:

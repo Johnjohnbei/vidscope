@@ -229,6 +229,17 @@ class TestBuildAnthropicAnalyzer:
         assert isinstance(named, AnthropicAnalyzer)
         assert named._model == "claude-sonnet-5-5"
 
+    @pytest.mark.parametrize("blank", ["", "   "])
+    def test_blank_model_env_falls_back_to_the_default(
+        self, monkeypatch: pytest.MonkeyPatch, blank: str
+    ) -> None:
+        # An exported-but-empty variable must not send an empty model id
+        monkeypatch.setenv("VIDSCOPE_ANTHROPIC_API_KEY", "sk-ant-fake")
+        monkeypatch.setenv("VIDSCOPE_ANTHROPIC_MODEL", blank)
+        analyzer = build_analyzer("anthropic")
+        assert isinstance(analyzer, AnthropicAnalyzer)
+        assert analyzer._model == DEFAULT_MODEL
+
     def test_error_message_mentions_console_anthropic(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

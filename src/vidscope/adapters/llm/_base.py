@@ -50,6 +50,7 @@ __all__ = [
     "call_with_retry",
     "make_analysis",
     "parse_llm_json",
+    "response_json_object",
     "run_openai_compatible",
 ]
 
@@ -332,6 +333,30 @@ def _backoff_seconds(attempt: int) -> float:
 # ---------------------------------------------------------------------------
 
 
+def response_json_object(response: httpx.Response, provider_name: str) -> dict[str, Any]:
+    """Return the response body as a JSON object, or raise a named error.
+
+    A proxy or a gateway can answer 200 with a body that is valid JSON but
+    not an object (``[]``, ``null``, a bare string). Every ``.get`` after
+    that would raise ``AttributeError``, which the pipeline does not read as
+    an analysis failure.
+    """
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise AnalysisError(
+            f"{provider_name} returned non-JSON response: {response.text[:200]}",
+            cause=exc,
+            retryable=False,
+        ) from exc
+    if not isinstance(payload, dict):
+        raise AnalysisError(
+            f"{provider_name} returned a JSON {type(payload).__name__}, expected an object",
+            retryable=False,
+        )
+    return payload
+
+
 def run_openai_compatible(
     *,
     client: httpx.Client,
@@ -409,25 +434,19 @@ def run_openai_compatible(
 
     response = call_with_retry(client, ctx)
 
-    try:
-        payload = response.json()
-    except ValueError as exc:
-        raise AnalysisError(
-            f"{provider_name} returned non-JSON response: {response.text[:200]}",
-            cause=exc,
-            retryable=False,
-        ) from exc
+    payload = response_json_object(response, provider_name)
 
-    choices = payload.get("choices") or []
-    if not choices:
+    choices = payload.get("choices")
+    first = choices[0] if isinstance(choices, list) and choices else None
+    if not isinstance(first, dict):
         raise AnalysisError(
             f"{provider_name} response missing 'choices' field",
             retryable=False,
         )
 
-    message = choices[0].get("message") or {}
-    raw_content = message.get("content") or ""
-    if not raw_content:
+    message = first.get("message")
+    raw_content = message.get("content") if isinstance(message, dict) else None
+    if not raw_content or not isinstance(raw_content, str):
         raise AnalysisError(
             f"{provider_name} response missing message.content",
             retryable=False,

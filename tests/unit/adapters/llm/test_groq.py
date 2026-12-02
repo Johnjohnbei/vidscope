@@ -234,6 +234,34 @@ class TestAnalyzeErrors:
         with pytest.raises(AnalysisError, match="choices"):
             analyzer.analyze(_transcript())
 
+    def test_json_body_that_is_not_an_object_raises(self) -> None:
+        # A gateway answering 200 with a list used to escape as AttributeError
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json=[])
+
+        client = _client(handler)
+        analyzer = GroqAnalyzer(api_key="fake", client=client)
+        with pytest.raises(AnalysisError, match="expected an object"):
+            analyzer.analyze(_transcript())
+
+    def test_choice_that_is_not_an_object_raises(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={"choices": ["not a choice"]})
+
+        client = _client(handler)
+        analyzer = GroqAnalyzer(api_key="fake", client=client)
+        with pytest.raises(AnalysisError, match="choices"):
+            analyzer.analyze(_transcript())
+
+    def test_message_that_is_not_an_object_raises(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={"choices": [{"message": "plain text"}]})
+
+        client = _client(handler)
+        analyzer = GroqAnalyzer(api_key="fake", client=client)
+        with pytest.raises(AnalysisError, match="content"):
+            analyzer.analyze(_transcript())
+
     def test_response_with_non_json_body_raises(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:
             return httpx.Response(

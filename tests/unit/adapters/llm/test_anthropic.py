@@ -320,6 +320,15 @@ class TestAnalyzeErrors:
         with pytest.raises(AnalysisError, match="text blocks"):
             analyzer.analyze(_transcript())
 
+    def test_text_block_whose_text_is_not_a_string_raises(self) -> None:
+        # A truthy non-string used to reach "\n".join() and escape as TypeError
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={"content": [{"type": "text", "text": 5}]})
+
+        analyzer = AnthropicAnalyzer(api_key="sk-ant-x", client=_client(handler))
+        with pytest.raises(AnalysisError, match="text blocks"):
+            analyzer.analyze(_transcript())
+
     def test_declined_request_names_the_refusal(self) -> None:
         # A refusal is a 200 with no text: it must not read as "missing content"
         def handler(request: httpx.Request) -> httpx.Response:
@@ -334,6 +343,26 @@ class TestAnalyzeErrors:
 
         analyzer = AnthropicAnalyzer(api_key="sk-ant-x", client=_client(handler))
         with pytest.raises(AnalysisError, match=r"declined.*general_harms"):
+            analyzer.analyze(_transcript())
+
+    def test_refusal_without_details_still_names_the_refusal(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json={"stop_reason": "refusal", "stop_details": "none", "content": []},
+            )
+
+        analyzer = AnthropicAnalyzer(api_key="sk-ant-x", client=_client(handler))
+        with pytest.raises(AnalysisError, match=r"declined.*unknown"):
+            analyzer.analyze(_transcript())
+
+    def test_json_body_that_is_not_an_object_raises(self) -> None:
+        # A gateway answering 200 with a list used to escape as AttributeError
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json=[])
+
+        analyzer = AnthropicAnalyzer(api_key="sk-ant-x", client=_client(handler))
+        with pytest.raises(AnalysisError, match="expected an object"):
             analyzer.analyze(_transcript())
 
     def test_answer_cut_by_max_tokens_says_so(self) -> None:

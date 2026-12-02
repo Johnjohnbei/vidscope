@@ -166,8 +166,8 @@ vidscope add https://www.youtube.com/shorts/abc123
 ```
 
 **Cost**: Pay-per-token. New accounts receive starter credits. Claude
-Haiku 4.5 is Anthropic's cheapest model and is well-suited to short
-transcripts.
+Haiku 5.5, the default below, is Anthropic's cheapest current model and is
+well-suited to short transcripts.
 
 **Default model**: `claude-haiku-5-5`, written once in
 `src/vidscope/adapters/llm/anthropic.py` (`DEFAULT_MODEL`). Override with
