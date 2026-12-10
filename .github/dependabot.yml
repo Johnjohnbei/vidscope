@@ -1,0 +1,11 @@
+# Mises à jour des dépendances proposées chaque semaine (pull requests à relire, rien n'est fusionné seul).
+# Mineures et correctifs groupés en une seule proposition ; les montées majeures arrivent à part.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      mineures:
+        update-types: [minor, patch]
