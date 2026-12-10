@@ -1,4 +1,4 @@
 #!/usr/bin/env sh
 # Code graph: a commit that touches code restarts the rebuild in the background (the local graph stays fresh between
 # pushes). pre-push commits the graph. See vigie graphe.
-npx --yes --package=https://github.com/Johnjohnbei/vigie/archive/9601d09b88633fa3504044de3edffe6fcf911e73.tar.gz vigie graphe --apres-commit
+npx --yes --package=https://github.com/Johnjohnbei/vigie/archive/75b3900273aa381e4ad60abce5fc72b58c4f2072.tar.gz vigie graphe --apres-commit
