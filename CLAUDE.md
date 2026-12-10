@@ -195,8 +195,20 @@ Vault : `~/Documents/Atelier/projets/vidscope/` (créé 2026-05-17 PM, baseline 
 
 ## Conventions session
 
-- **Avant tout refactor** : run `python -m uv run lint-imports` pour comprendre les contracts actuels + `graphify query "..."` si index VidScope rebuilt
+- **Avant tout refactor** : run `python -m uv run lint-imports` pour comprendre les contracts actuels + `graphify query "..."` (graphe commité dans `graphify-out/`, tenu à jour par vigie : voir « Graphe du code » plus bas)
 - **Décisions arch → vault `wiki/decisions/`** avec frontmatter `type: decision`. Si une décision touche les contracts import-linter, documente le diff.
 - **Toute breaking change dans domain/ports/pipeline.runner** → tag dans le commit + alert dans le PR (impact cross-repo).
 - **Tests new feature** : 1 unit test minimum + scenario integration si pipeline traversé.
 - **Docs user-facing** (`docs/*.md`) : update si command CLI changes ou MCP tool added.
+
+## Graphe du code (Graphify)
+
+`graphify-out/graph.json` et `graphify-out/GRAPH_REPORT.md` sont commités pour que tout clone interroge le graphe (jamais `manifest.json` : chemins et dates de la machine). vigie les tient à jour (`vigie graphe`, la même implémentation pour tous les dépôts, réglage `vigie.config.json`) par les crochets versionnés de `scripts/hooks/`, à activer une fois par clone :
+
+```bash
+git config core.hooksPath scripts/hooks
+```
+
+- `post-commit` : un commit qui touche du code relance la reconstruction en arrière-plan.
+- `pre-push` : périmé = un fichier de code a changé après le dernier commit de `graph.json` ; reconstruit à partir du dernier commit (copie `git worktree`), commite le graphe seul, puis bloque ce push une fois (relancer `git push`).
+- Graphify épinglé : `pip install graphifyy==0.9.129` (ou `uv tool install graphifyy==0.9.129`). Sans lui, ou avec une autre version, le crochet avertit seulement. Node (npx) est nécessaire : vigie est un outil Node, téléchargé une fois.

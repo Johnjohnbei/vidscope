@@ -112,6 +112,8 @@ logs/
 .claude/worktrees/
 .claude/scheduled_tasks.lock
 
-# graphify: these two files carry absolute paths of the machine that built the graph
-graphify-out/.graphify_root
-graphify-out/manifest.json
+# graphify: only graph.json and GRAPH_REPORT.md are committed (kept current by vigie graphe, scripts/hooks/);
+# cache, manifest.json and .graphify_root (machine paths and dates) and graph.html stay local.
+graphify-out/*
+!graphify-out/graph.json
+!graphify-out/GRAPH_REPORT.md
