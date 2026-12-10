@@ -211,4 +211,4 @@ git config core.hooksPath scripts/hooks
 
 - `post-commit` : un commit qui touche du code relance la reconstruction en arrière-plan.
 - `pre-push` : périmé = un fichier de code a changé après le dernier commit de `graph.json` ; reconstruit à partir du dernier commit (copie `git worktree`), commite le graphe seul, puis bloque ce push une fois (relancer `git push`).
-- Graphify épinglé : `pip install graphifyy==0.9.129` (ou `uv tool install graphifyy==0.9.129`). Sans lui, ou avec une autre version, le crochet avertit seulement. Node (npx) est nécessaire : vigie est un outil Node, téléchargé une fois.
+- Graphify épinglé : `pip install "graphifyy[sql]==0.9.129"` (ou `uv tool install "graphifyy[sql]==0.9.129"`). Sans lui, ou avec une autre version, le crochet avertit seulement. Node (npx) est nécessaire : vigie est un outil Node, téléchargé une fois.

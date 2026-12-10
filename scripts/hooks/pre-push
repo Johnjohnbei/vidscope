@@ -2,4 +2,4 @@
 # Committed code graph (graphify-out/) kept current by vigie: stale -> rebuilt from the last commit, committed alone,
 # and this push is blocked once (git cannot add a commit to a push under way). Without graphifyy 0.9.129 it only warns.
 # Enable once per clone: git config core.hooksPath scripts/hooks
-npx --yes --package=https://github.com/Johnjohnbei/vigie/archive/75b3900273aa381e4ad60abce5fc72b58c4f2072.tar.gz vigie graphe --pre-push </dev/null || exit 1
+npx --yes --package=https://github.com/Johnjohnbei/vigie/archive/e15065dcca8078f8a477b79272103ad1b20edc93.tar.gz vigie graphe --pre-push </dev/null || exit 1
