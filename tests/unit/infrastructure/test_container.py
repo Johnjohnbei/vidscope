@@ -64,9 +64,9 @@ class TestBuildContainer:
 
     def test_engine_is_bound_to_configured_db_path(self, tmp_path: Path) -> None:
         container = build_container()
-        expected_url = f"sqlite:///{tmp_path.resolve() / 'vidscope.db'}"
-        rendered = str(container.engine.url)
-        assert rendered == expected_url
+        # url.database is stable across SQLAlchemy versions; str(url) is
+        # percent-encoded from 2.1 on.
+        assert container.engine.url.database == str(tmp_path.resolve() / "vidscope.db")
 
     def test_schema_is_initialized_on_build(self) -> None:
         """The container must leave the DB with every expected table."""
